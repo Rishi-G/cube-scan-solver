@@ -6,7 +6,13 @@
 <meta name="description" content="Phone के camera से 3x3 cube scan करो और 3D में एक-एक step देखकर सुलझाओ।">
 <meta property="og:title" content="Cube scan solver">
 <meta property="og:description" content="Cube दिखाओ, हल पाओ। छहों sides scan करो और 3D में step-by-step हल देखो।">
-<meta property="og:image" content="https://rishi-g.github.io/cube-scan-solver/icon-512.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rishi-g.github.io/cube-scan-solver/">
+<meta property="og:image" content="https://rishi-g.github.io/cube-scan-solver/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://rishi-g.github.io/cube-scan-solver/">
 <meta name="theme-color" content="#082f7a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -46,6 +52,7 @@ button:active{scale:.98}
 .cube div{position:absolute;width:0;height:0}
 .cube b{position:absolute;left:-.5em;top:-.5em;width:1em;height:1em;border:.06em solid var(--black);border-radius:.13em;background-color:var(--black);backface-visibility:hidden;-webkit-backface-visibility:hidden;outline:1px solid var(--black)}
 .cube .dim b{background-image:linear-gradient(#0006,#0006)}
+.lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -63,6 +70,8 @@ button:active{scale:.98}
   <button class="go" id="start">Scan शुरू करो</button>
   <button id="resume" hidden>जहाँ छोड़ा था, वहीं से</button>
   <div class="row"><button id="demo">Demo देखो</button><button id="manual">रंग खुद भरो</button></div>
+  <div class="row"><button class="link" id="share">दोस्तों को भेजो</button><button class="link" id="inst" hidden>App install करो</button></div>
+  <p class="note" id="hNote" role="status" hidden></p>
 </section>
 
 <style>
@@ -95,7 +104,7 @@ button:active{scale:.98}
     <canvas id="shot" width="600" height="600" hidden></canvas>
     <div id="grid"></div>
     <div id="wait"><p id="wMsg">Camera चालू करो, या हर side की photo लो।</p>
-      <input class="file" type="file" id="pic" accept="image/*" capture="environment" tabindex="-1" aria-label="Photo"><button id="picB">Camera के बदले photo लो</button><button id="camOn">Live camera फिर आज़माओ</button></div>
+      <input class="file" type="file" id="pic" accept="image/*" capture="environment" tabindex="-1" aria-label="Photo"><input class="file" type="file" id="gal" accept="image/*" tabindex="-1" aria-label="Gallery"><button id="outB" class="go" hidden>Chrome में खोलो</button><button id="picB">Camera के बदले photo लो</button><button id="galB">Gallery से photo चुनो</button><button id="camOn">Live camera फिर आज़माओ</button></div>
     <div id="lock" hidden><i></i></div><div id="flash"></div>
     <svg id="tick" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#ffd500"/><path d="M28 52l15 15 30-33" fill="none" stroke="#101114" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </div>
@@ -2427,25 +2436,43 @@ const note=t=>{$('sNote').textContent=t;$('sNote').hidden=!t};
 function source(){
   const live=!!stream;$('vid').hidden=!live||!!img;$('shot').hidden=!img;$('zoomL').hidden=!img;
   $('grid').hidden=!(live||img);$('wait').hidden=live||!!img;$('lock').hidden=!live||!!img;
-  $('picB').hidden=camBad;$('camOn').hidden=!camBad||inApp;
+  $('picB').hidden=camBad;$('camOn').hidden=!camBad||inApp;$('outB').hidden=!camBad||!inApp;
   $('snap').textContent=live||img?'यह side ले लो':camBad?`Side ${S.i+1} की photo लो`:'Camera चालू करो'}
-const inApp=/; wv\)/i.test(navigator.userAgent);
+const UA=navigator.userAgent,droid=/Android/i.test(UA);
+const inApp=/; wv\)|FBAN|FBAV|FB_IAB|Instagram|Line\/|Snapchat|MicroMessenger|Telegram|LinkedInApp|Pinterest/i.test(UA)||(/iPhone|iPad/i.test(UA)&&!/Safari\//i.test(UA)&&!navigator.standalone);
+const HOME=location.origin+location.pathname;
+async function copyLink(){
+  try{await navigator.clipboard.writeText(HOME);return true}catch{}
+  const t=document.createElement('textarea');t.value=HOME;t.style.cssText='position:fixed;opacity:0';document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();return ok}
+$('outB').textContent=droid?'Chrome में खोलो':'Link copy करो';
+$('outB').onclick=async()=>{if(droid){location.href=`intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(HOME)};end`;return}
+  $('wMsg').textContent=await copyLink()?'Link copy हो गया। इसे Safari में खोलो।':'यह link Safari में खोलो: '+HOME};
+const tell=t=>{$('hNote').textContent=t;$('hNote').hidden=!t};
+$('share').onclick=async()=>{
+  if(navigator.share)try{await navigator.share({title:'Cube scan solver',text:'अपना cube camera से scan करो और 3D में step-by-step सुलझाओ।',url:HOME});return}catch(e){if(e.name==='AbortError')return}
+  tell(await copyLink()?'Link copy हो गया। अब कहीं भी paste करके भेजो।':'यह link भेजो: '+HOME)};
+let ask;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('inst').hidden=false});
+addEventListener('appinstalled',()=>$('inst').hidden=true);
+$('inst').onclick=async()=>{if(!ask)return;ask.prompt();await ask.userChoice;ask=null;$('inst').hidden=true};
+if((navigator.deviceMemory||8)<=3)document.documentElement.classList.add('lite');
+
 async function camera(){
   if(stream)return;
-  if(!navigator.mediaDevices?.getUserMedia){camBad=true;$('wMsg').textContent='यहाँ live camera नहीं चलता। हर side की photo लो, काम वही होगा।';return source()}
+  if(!navigator.mediaDevices?.getUserMedia){camBad=true;$('wMsg').textContent=inApp?'इस app के अंदर live camera नहीं खुलता। Browser में खोलो, या हर side की photo लो।':'यहाँ live camera नहीं चलता। हर side की photo लो, काम वही होगा।';return source()}
   $('wMsg').textContent='Camera चालू हो रहा है…';
   try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
     if(S.scr!=='scan'){s.getTracks().forEach(t=>t.stop());return}
     stream=s;$('vid').srcObject=s;$('vid').play().catch(()=>{});camBad=false;still=0;live();note('Cube को चौखट में रोको, side अपने आप ले ली जाएगी।')}
   catch(e){camBad=true;
-    $('wMsg').textContent=inApp?'इस app के अंदर live camera नहीं खुला। यह page Chrome में खोलो, या हर side की photo लो।':
+    $('wMsg').textContent=inApp?'इस app के अंदर live camera नहीं खुला। Browser में खोलो, या हर side की photo लो।':
       (({NotAllowedError:'Camera की permission नहीं मिली। Browser में इस site को camera की permission दो और फिर कोशिश करो, या photo लो।',
       NotReadableError:'Camera कोई दूसरी app इस्तेमाल कर रही है। उसे बंद करके फिर कोशिश करो।',NotFoundError:'इस device पर camera नहीं मिला। Photo लो।'})[e.name]||'Live camera नहीं खुला। फिर कोशिश करो, या photo लो।')+` (${e.name})`}
   source()}
 function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('vid').srcObject=null;img=null}
 $('camOn').onclick=camera;
 $('picB').onclick=$('retake').onclick=()=>$('pic').click();
-$('pic').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+$('galB').onclick=()=>$('gal').click();
+$('pic').onchange=$('gal').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   const m=new Image,u=URL.createObjectURL(f);m.onload=()=>{
     const k=Math.min(1,1400/Math.max(m.width,m.height)),c=document.createElement('canvas');c.width=m.width*k;c.height=m.height*k;c.getContext('2d').drawImage(m,0,0,c.width,c.height);URL.revokeObjectURL(u);
     img=c;ox=oy=0;$('zoom').value=1;const g=findGrid(c);

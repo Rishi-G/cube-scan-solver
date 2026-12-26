@@ -11,6 +11,7 @@ Phone के camera से 3x3 cube की छहों sides scan करो औ
 - हर side को photo से मिलाकर ठीक करने की screen
 - ग़लत क्रम में या टेढ़ी scan हुई sides का अपने आप सुधार
 - Hands-free mode, हिंदी आवाज़ के साथ (phone में हिंदी आवाज़ हो तो)
+- Instagram जैसे in-app browser में भी चलता है: photo से scan, या एक tap में Chrome
 - Home screen पर install होता है और offline भी चलता है
 
 Scan की photos phone में ही रहती हैं, किसी server पर नहीं जातीं।

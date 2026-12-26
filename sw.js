@@ -1,5 +1,5 @@
 // Network first, so updates show at once; the saved copy is used offline.
-const CACHE = 'cube-1';
+const CACHE = 'cube-2';
 const FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
