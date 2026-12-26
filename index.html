@@ -1,0 +1,2576 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>Cube scan solver</title>
+<meta name="description" content="Phone के camera से 3x3 cube scan करो और 3D में एक-एक step देखकर सुलझाओ।">
+<meta property="og:title" content="Cube scan solver">
+<meta property="og:description" content="Cube दिखाओ, हल पाओ। छहों sides scan करो और 3D में step-by-step हल देखो।">
+<meta property="og:image" content="https://rishi-g.github.io/cube-scan-solver/icon-512.png">
+<meta name="theme-color" content="#082f7a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Mukta:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0a3f9c;--deep:#ffffff26;--edge:#ffffff52;--glass:linear-gradient(160deg,#ffffff3d,#ffffff14 55%,#ffffff1f);--ink:#fff;--soft:#d3e0fb;--go:#ffd500;--black:#101114}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60vmax 50vmax at 100% 0,#0f93b8,#0f93b800 70%),radial-gradient(55vmax 45vmax at 0 38%,#2c6fe6,#2c6fe600 70%),radial-gradient(50vmax 40vmax at 90% 100%,#b5552a,#b5552a00 70%),#082f7a}
+body{margin:0;background:#082f7a;color:var(--ink);font:17px/1.5 Mukta,"Noto Sans Devanagari",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2{font-family:"Baloo 2","Noto Sans Devanagari",system-ui,sans-serif;font-weight:800;line-height:1.12;margin:0;text-wrap:balance}
+p{margin:0}
+main{max-width:520px;min-height:100%;margin:auto;padding:18px 18px 24px;display:flex;flex-direction:column}
+section{flex:1;display:flex;flex-direction:column;gap:14px}
+[hidden]{display:none!important}
+button,.btn{font:700 17px/1.2 Mukta,"Noto Sans Devanagari",system-ui,sans-serif;min-height:52px;padding:10px 18px;border:1px solid var(--edge);border-radius:18px;background:var(--glass);box-shadow:inset 0 1px 0 #ffffff80,0 8px 22px #00123a40;-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center}
+button:disabled{opacity:.45}
+button:active{scale:.98}
+.go{background:linear-gradient(#ffe45c,#ffd000);border-color:#fff3a8;box-shadow:inset 0 1px 0 #fffbe0,0 10px 26px #00123a59;color:var(--black);min-height:60px;font-size:20px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+:focus-visible,input:focus-visible+span{outline:3px solid #fff;outline-offset:3px}
+.link{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;min-height:44px;padding:4px 8px;color:var(--soft);text-decoration:underline;text-underline-offset:4px;font-weight:600;font-size:16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.top h2{font-size:26px}
+.note,.glass{background:var(--glass);border:1px solid var(--edge);border-radius:18px;box-shadow:inset 0 1px 0 #ffffff80,0 8px 22px #00123a40;-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
+.note{padding:10px 14px;font-weight:600}
+.soft{color:var(--soft)}
+.ring .seg svg{position:absolute;left:-.42em;top:-.42em;width:.84em;height:.84em}
+.ring .spin{animation:spin .55s linear infinite}.ring.rev .spin{animation-direction:reverse}.ring.rev svg{transform:scaleX(-1)}.ring.off{display:none}
+@keyframes spin{to{transform:rotateY(30deg)}}
+/* 3D cube */
+.view{display:grid;place-items:center;perspective:900px;touch-action:none;user-select:none;-webkit-user-select:none}
+.cube,.cube div{transform-style:preserve-3d}
+.cube{position:relative;width:0;height:0}
+.cube div{position:absolute;width:0;height:0}
+.cube b{position:absolute;left:-.5em;top:-.5em;width:1em;height:1em;border:.06em solid var(--black);border-radius:.13em;background-color:var(--black);backface-visibility:hidden;-webkit-backface-visibility:hidden;outline:1px solid var(--black)}
+.cube .dim b{background-image:linear-gradient(#0006,#0006)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+#home .view{flex:1;min-height:300px;font-size:clamp(58px,19vw,86px)}
+#home h1{font-size:44px}
+</style>
+<section id="home">
+  <h1>Cube दिखाओ, हल पाओ</h1>
+  <p class="soft">छहों sides scan करो। फिर एक-एक घुमाव 3D में देखकर cube सुलझाओ।</p>
+  <div class="view" id="heroV"></div>
+  <button class="go" id="start">Scan शुरू करो</button>
+  <button id="resume" hidden>जहाँ छोड़ा था, वहीं से</button>
+  <div class="row"><button id="demo">Demo देखो</button><button id="manual">रंग खुद भरो</button></div>
+</section>
+
+<style>
+#stage{border:1px solid var(--edge);position:relative;width:min(100%,44vh);min-width:260px;aspect-ratio:1;margin:auto;border-radius:20px;overflow:hidden;background:var(--black);touch-action:none}
+#stage video,#shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#grid{position:absolute;inset:14%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);border:3px solid #fff;border-radius:8px;box-shadow:0 0 0 999px #0007;pointer-events:none;transition:border-color .15s,scale .15s}
+#grid.hold{border-color:var(--go);scale:1.03}
+#lock{position:absolute;left:14%;right:14%;bottom:5%;height:10px;border-radius:5px;background:#0008;overflow:hidden}#lock i{display:block;height:100%;width:0;background:var(--go);transition:width .16s linear}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}#flash.on{animation:fl .45s}@keyframes fl{0%{opacity:.85}}
+#tick{position:absolute;inset:0;margin:auto;width:110px;height:110px;opacity:0;pointer-events:none}#tick.on{animation:tk .8s}@keyframes tk{0%{opacity:0;scale:.5}25%,70%{opacity:1;scale:1}}
+#grid span{border:1px solid #fffb;display:grid;place-items:center}
+#grid i{width:20px;height:20px;border-radius:50%;border:2px solid var(--black);outline:2px solid #fff}
+#wait{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;padding:20px;text-align:center;background:var(--black)}
+#wait button,#wait .btn{width:min(100%,260px)}
+.file{position:absolute;opacity:0;width:1px;height:1px}
+#how{display:flex;gap:14px;align-items:center;padding:8px 14px 8px 8px}
+#howV{flex:none;width:138px;height:128px;font-size:23px;perspective:520px}
+#how p{font-weight:600;font-size:18px;line-height:1.4}
+#thumbs{display:flex;gap:8px}
+#thumbs button{box-shadow:none;flex:1;padding:4px;min-height:0;aspect-ratio:1;border-radius:9px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:2px;place-items:stretch}
+#thumbs button.on{box-shadow:0 0 0 3px var(--go)}
+#thumbs i{border-radius:2px;background:#ffffff2b}
+#zoomL button{flex:none}#zoomL{display:flex;gap:12px;align-items:center}#zoomL input{flex:1;height:44px;accent-color:var(--go)}
+</style>
+<section id="scan" hidden>
+  <div class="top"><h2 id="sTitle"></h2><button class="link" data-home>बंद करो</button></div>
+  <div id="how" class="glass"><div class="view" id="howV"></div><p id="sHow"></p></div>
+  <div id="stage">
+    <video id="vid" playsinline muted autoplay></video>
+    <canvas id="shot" width="600" height="600" hidden></canvas>
+    <div id="grid"></div>
+    <div id="wait"><p id="wMsg">Camera चालू करो, या हर side की photo लो।</p>
+      <input class="file" type="file" id="pic" accept="image/*" capture="environment" tabindex="-1" aria-label="Photo"><button id="picB">Camera के बदले photo लो</button><button id="camOn">Live camera फिर आज़माओ</button></div>
+    <div id="lock" hidden><i></i></div><div id="flash"></div>
+    <svg id="tick" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#ffd500"/><path d="M28 52l15 15 30-33" fill="none" stroke="#101114" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
+  <div id="zoomL" hidden><label for="zoom">Zoom</label><input type="range" id="zoom" min="0.6" max="6" step="0.02" value="1"><button id="retake">Photo बदलो</button></div>
+  <p class="note" id="sNote" role="status" hidden></p>
+  <button class="go" id="snap">Camera चालू करो</button>
+  <div id="thumbs"></div>
+</section>
+
+<style>
+#net{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;width:min(100%,270px);margin:0 auto}
+#net button{position:relative;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:var(--black);border:0;padding:3px;border-radius:8px;box-shadow:none;aspect-ratio:1}
+#net i{border-radius:3px;align-self:stretch}#net button.bad{box-shadow:0 0 0 3px #ff5df5}#net button.on{box-shadow:0 0 0 3px #fff}
+#net button.swap{box-shadow:0 0 0 3px var(--go)}
+#net svg{position:absolute;right:-7px;top:-7px;width:24px;height:24px}
+#one{padding:12px 14px 14px;display:flex;flex-direction:column;gap:12px}
+#one h3{margin:0;font-size:18px;line-height:1.3}
+#pair{display:flex;gap:14px;justify-content:center}#pair figure{margin:0;width:min(44%,150px)}#pair figcaption{font-size:14px;text-align:center;margin-top:4px}
+#pho{display:block;width:100%;aspect-ratio:1;border-radius:12px;object-fit:cover}
+#big9{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--black);padding:5px;border-radius:12px;aspect-ratio:1}
+#big9 button{min-height:0;padding:0;border:0;border-radius:6px;font-size:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#big9 button.bad{box-shadow:inset 0 0 0 4px #ff3df2}#big9 button.sel{box-shadow:inset 0 0 0 4px var(--black),0 0 0 3px #fff;z-index:1}#big9 button.mid{border-radius:50%}
+#pal{display:flex;gap:8px}
+#pal button{flex:1;padding:0;min-height:46px;color:var(--black);font-size:16px;border-radius:12px;box-shadow:inset 0 1px 0 #fff9}
+#pal.idle{opacity:.75}
+#fix button{min-height:46px;font-size:16px;padding:6px}
+</style>
+<section id="check" hidden>
+  <div class="top"><h2>हर side मिला लो</h2><button class="link" data-home>बंद करो</button></div>
+  <p class="note" id="cMsg" role="status"></p>
+  <button id="auto">अपने आप ठीक करो</button>
+  <div id="net"></div>
+  <div id="one" class="glass">
+    <h3 id="oT"></h3>
+    <div id="pair"><figure id="phoF"><img id="pho" alt="इस side की photo"><figcaption>आपकी photo</figcaption></figure><figure><div id="big9"></div><figcaption>पहचाने गए रंग</figcaption></figure></div>
+    <div id="pal"></div>
+    <div class="row" id="fix"><button id="rot">घुमाओ</button><button id="swp">जगह बदलो</button><button id="redo">फिर scan</button></div>
+  </div>
+  <button class="go" id="okB">यह side सही है</button>
+  <button class="go" id="solve">हल निकालो</button>
+  <button class="link" id="skip">सब सही है, सीधे हल निकालो</button>
+  <button class="link" id="rescan">शुरू से scan करो</button>
+</section>
+
+<style>
+#guide .view{flex:1;min-height:270px;font-size:clamp(42px,14vw,64px)}
+#bar{height:8px;border-radius:4px;background:var(--deep);overflow:hidden}#bar i{display:block;height:100%;background:var(--go);transition:width .3s}
+#mv{display:flex;gap:16px;align-items:center;padding:10px 14px 10px 10px}
+#mvN{position:relative;flex:none;width:84px;height:84px;border-radius:16px;background:#fff;color:var(--black);display:grid;place-items:center}
+#mvN svg{width:60px;height:60px}#mvN em{position:absolute;right:-8px;top:-8px;background:var(--go);border-radius:10px;padding:2px 8px;font:800 20px/1.3 "Baloo 2",system-ui,sans-serif}
+#sp{display:flex;gap:6px}#sp button{flex:1;min-height:44px;padding:4px;font-size:16px}#sp button.on{box-shadow:inset 0 0 0 3px var(--go)}
+#next{position:relative;overflow:hidden}#next i{position:absolute;left:0;bottom:0;height:7px;width:0;background:var(--black)}
+#conf{position:fixed;inset:0;overflow:hidden;pointer-events:none}#conf i{position:absolute;top:-30px;width:16px;height:16px;border-radius:3px;animation:fall linear forwards}@keyframes fall{to{translate:var(--x) 110vh;rotate:var(--r)}}
+.pop{animation:pop .35s}@keyframes pop{0%{opacity:0;translate:0 10px}}
+#mvT{font-size:20px;font-weight:700;line-height:1.35}
+</style>
+<section id="guide" hidden>
+  <div class="top"><h2 id="gT"></h2><button class="link" data-home>बंद करो</button></div>
+  <div id="bar"><i></i></div>
+  <p class="note" id="hold"></p>
+  <div class="view" id="gV"></div>
+  <div id="mv" class="glass" aria-live="polite"><span id="mvN"></span><p id="mvT"></p></div>
+  <button class="go" id="next"></button>
+  <div class="row" id="gRow"><button id="prev">पिछला</button><button id="hfB" aria-pressed="false">Hands-free चालू करो</button></div>
+  <div id="sp" hidden role="group" aria-label="रफ़्तार"><button data-s="9">धीरे</button><button data-s="6">ठीक</button><button data-s="4">तेज़</button></div>
+  <button class="link" id="oops">गड़बड़ हो गई? फिर से scan करो</button>
+  <div id="conf" aria-hidden="true"></div>
+</section>
+</main>
+
+<!-- cubejs 1.3.2, MIT License, (c) 2013-2017 Petri Lehtinen: Kociemba two-phase solver. Runs here and in a worker. -->
+<script id="lib">
+(function() {
+  // Centers
+  var B, BL, BR, Cube, D, DB, DBL, DF, DFR, DL, DLF, DR, DRB, F, FL, FR, L, R, U, UB, UBR, UF, UFL, UL, ULB, UR, URF, centerColor, centerFacelet, cornerColor, cornerFacelet, edgeColor, edgeFacelet;
+
+  [U, R, F, D, L, B] = [0, 1, 2, 3, 4, 5];
+
+  // Corners
+  [URF, UFL, ULB, UBR, DFR, DLF, DBL, DRB] = [0, 1, 2, 3, 4, 5, 6, 7];
+
+  // Edges
+  [UR, UF, UL, UB, DR, DF, DL, DB, FR, FL, BL, BR] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+
+  [centerFacelet, cornerFacelet, edgeFacelet] = (function() {
+    var _B, _D, _F, _L, _R, _U;
+    _U = function(x) {
+      return x - 1;
+    };
+    _R = function(x) {
+      return _U(9) + x;
+    };
+    _F = function(x) {
+      return _R(9) + x;
+    };
+    _D = function(x) {
+      return _F(9) + x;
+    };
+    _L = function(x) {
+      return _D(9) + x;
+    };
+    _B = function(x) {
+      return _L(9) + x;
+    };
+    return [
+      // Centers
+      [4,
+      13,
+      22,
+      31,
+      40,
+      49],
+      // Corners
+      [[_U(9),
+      _R(1),
+      _F(3)],
+      [_U(7),
+      _F(1),
+      _L(3)],
+      [_U(1),
+      _L(1),
+      _B(3)],
+      [_U(3),
+      _B(1),
+      _R(3)],
+      [_D(3),
+      _F(9),
+      _R(7)],
+      [_D(1),
+      _L(9),
+      _F(7)],
+      [_D(7),
+      _B(9),
+      _L(7)],
+      [_D(9),
+      _R(9),
+      _B(7)]],
+      // Edges
+      [[_U(6),
+      _R(2)],
+      [_U(8),
+      _F(2)],
+      [_U(4),
+      _L(2)],
+      [_U(2),
+      _B(2)],
+      [_D(6),
+      _R(8)],
+      [_D(2),
+      _F(8)],
+      [_D(4),
+      _L(8)],
+      [_D(8),
+      _B(8)],
+      [_F(6),
+      _R(4)],
+      [_F(4),
+      _L(6)],
+      [_B(6),
+      _L(4)],
+      [_B(4),
+      _R(6)]]
+    ];
+  })();
+
+  centerColor = ['U', 'R', 'F', 'D', 'L', 'B'];
+
+  cornerColor = [['U', 'R', 'F'], ['U', 'F', 'L'], ['U', 'L', 'B'], ['U', 'B', 'R'], ['D', 'F', 'R'], ['D', 'L', 'F'], ['D', 'B', 'L'], ['D', 'R', 'B']];
+
+  edgeColor = [['U', 'R'], ['U', 'F'], ['U', 'L'], ['U', 'B'], ['D', 'R'], ['D', 'F'], ['D', 'L'], ['D', 'B'], ['F', 'R'], ['F', 'L'], ['B', 'L'], ['B', 'R']];
+
+  Cube = (function() {
+    var faceNames, faceNums, parseAlg;
+
+    class Cube {
+      constructor(other) {
+        var x;
+        if (other != null) {
+          this.init(other);
+        } else {
+          this.identity();
+        }
+        // For moves to avoid allocating new objects each time
+        this.newCenter = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 5; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+        this.newCp = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 7; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+        this.newEp = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 11; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+        this.newCo = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 7; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+        this.newEo = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 11; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+      }
+
+      init(state) {
+        this.center = state.center.slice(0);
+        this.co = state.co.slice(0);
+        this.ep = state.ep.slice(0);
+        this.cp = state.cp.slice(0);
+        return this.eo = state.eo.slice(0);
+      }
+
+      identity() {
+        var x;
+        // Initialize to the identity cube
+        this.center = [0, 1, 2, 3, 4, 5];
+        this.cp = [0, 1, 2, 3, 4, 5, 6, 7];
+        this.co = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 7; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+        this.ep = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+        return this.eo = (function() {
+          var k, results;
+          results = [];
+          for (x = k = 0; k <= 11; x = ++k) {
+            results.push(0);
+          }
+          return results;
+        })();
+      }
+
+      toJSON() {
+        return {
+          center: this.center,
+          cp: this.cp,
+          co: this.co,
+          ep: this.ep,
+          eo: this.eo
+        };
+      }
+
+      asString() {
+        var corner, edge, i, k, l, m, n, o, ori, p, result;
+        result = [];
+        for (i = k = 0; k <= 5; i = ++k) {
+          result[9 * i + 4] = centerColor[this.center[i]];
+        }
+        for (i = l = 0; l <= 7; i = ++l) {
+          corner = this.cp[i];
+          ori = this.co[i];
+          for (n = m = 0; m <= 2; n = ++m) {
+            result[cornerFacelet[i][(n + ori) % 3]] = cornerColor[corner][n];
+          }
+        }
+        for (i = o = 0; o <= 11; i = ++o) {
+          edge = this.ep[i];
+          ori = this.eo[i];
+          for (n = p = 0; p <= 1; n = ++p) {
+            result[edgeFacelet[i][(n + ori) % 2]] = edgeColor[edge][n];
+          }
+        }
+        return result.join('');
+      }
+
+      static fromString(str) {
+        var col1, col2, cube, i, j, k, l, m, o, ori, p, q, r, ref;
+        cube = new Cube;
+        for (i = k = 0; k <= 5; i = ++k) {
+          for (j = l = 0; l <= 5; j = ++l) {
+            if (str[9 * i + 4] === centerColor[j]) {
+              cube.center[i] = j;
+            }
+          }
+        }
+        for (i = m = 0; m <= 7; i = ++m) {
+          for (ori = o = 0; o <= 2; ori = ++o) {
+            if ((ref = str[cornerFacelet[i][ori]]) === 'U' || ref === 'D') {
+              break;
+            }
+          }
+          col1 = str[cornerFacelet[i][(ori + 1) % 3]];
+          col2 = str[cornerFacelet[i][(ori + 2) % 3]];
+          for (j = p = 0; p <= 7; j = ++p) {
+            if (col1 === cornerColor[j][1] && col2 === cornerColor[j][2]) {
+              cube.cp[i] = j;
+              cube.co[i] = ori % 3;
+            }
+          }
+        }
+        for (i = q = 0; q <= 11; i = ++q) {
+          for (j = r = 0; r <= 11; j = ++r) {
+            if (str[edgeFacelet[i][0]] === edgeColor[j][0] && str[edgeFacelet[i][1]] === edgeColor[j][1]) {
+              cube.ep[i] = j;
+              cube.eo[i] = 0;
+              break;
+            }
+            if (str[edgeFacelet[i][0]] === edgeColor[j][1] && str[edgeFacelet[i][1]] === edgeColor[j][0]) {
+              cube.ep[i] = j;
+              cube.eo[i] = 1;
+              break;
+            }
+          }
+        }
+        return cube;
+      }
+
+      clone() {
+        return new Cube(this.toJSON());
+      }
+
+      // A class method returning a new random cube
+      static random() {
+        return new Cube().randomize();
+      }
+
+      isSolved() {
+        var c, cent, clone, e, k, l, m;
+        clone = this.clone();
+        clone.move(clone.upright());
+        for (cent = k = 0; k <= 5; cent = ++k) {
+          if (clone.center[cent] !== cent) {
+            return false;
+          }
+        }
+        for (c = l = 0; l <= 7; c = ++l) {
+          if (clone.cp[c] !== c) {
+            return false;
+          }
+          if (clone.co[c] !== 0) {
+            return false;
+          }
+        }
+        for (e = m = 0; m <= 11; e = ++m) {
+          if (clone.ep[e] !== e) {
+            return false;
+          }
+          if (clone.eo[e] !== 0) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      // Multiply this Cube with another Cube, restricted to centers.
+      centerMultiply(other) {
+        var from, k, to;
+        for (to = k = 0; k <= 5; to = ++k) {
+          from = other.center[to];
+          this.newCenter[to] = this.center[from];
+        }
+        [this.center, this.newCenter] = [this.newCenter, this.center];
+        return this;
+      }
+
+      // Multiply this Cube with another Cube, restricted to corners.
+      cornerMultiply(other) {
+        var from, k, to;
+        for (to = k = 0; k <= 7; to = ++k) {
+          from = other.cp[to];
+          this.newCp[to] = this.cp[from];
+          this.newCo[to] = (this.co[from] + other.co[to]) % 3;
+        }
+        [this.cp, this.newCp] = [this.newCp, this.cp];
+        [this.co, this.newCo] = [this.newCo, this.co];
+        return this;
+      }
+
+      // Multiply this Cube with another Cube, restricted to edges
+      edgeMultiply(other) {
+        var from, k, to;
+        for (to = k = 0; k <= 11; to = ++k) {
+          from = other.ep[to];
+          this.newEp[to] = this.ep[from];
+          this.newEo[to] = (this.eo[from] + other.eo[to]) % 2;
+        }
+        [this.ep, this.newEp] = [this.newEp, this.ep];
+        [this.eo, this.newEo] = [this.newEo, this.eo];
+        return this;
+      }
+
+      // Multiply this cube with another Cube
+      multiply(other) {
+        this.centerMultiply(other);
+        this.cornerMultiply(other);
+        this.edgeMultiply(other);
+        return this;
+      }
+
+      move(arg) {
+        var face, k, l, len, move, power, ref, ref1, x;
+        ref = parseAlg(arg);
+        for (k = 0, len = ref.length; k < len; k++) {
+          move = ref[k];
+          face = move / 3 | 0;
+          power = move % 3;
+          for (x = l = 0, ref1 = power; (0 <= ref1 ? l <= ref1 : l >= ref1); x = 0 <= ref1 ? ++l : --l) {
+            this.multiply(Cube.moves[face]);
+          }
+        }
+        return this;
+      }
+
+      upright() {
+        var clone, i, j, k, l, result;
+        clone = this.clone();
+        result = [];
+        for (i = k = 0; k <= 5; i = ++k) {
+          if (clone.center[i] === F) {
+            break;
+          }
+        }
+        switch (i) {
+          case D:
+            result.push("x");
+            break;
+          case U:
+            result.push("x'");
+            break;
+          case B:
+            result.push("x2");
+            break;
+          case R:
+            result.push("y");
+            break;
+          case L:
+            result.push("y'");
+        }
+        if (result.length) {
+          clone.move(result[0]);
+        }
+        for (j = l = 0; l <= 5; j = ++l) {
+          if (clone.center[j] === U) {
+            break;
+          }
+        }
+        switch (j) {
+          case L:
+            result.push("z");
+            break;
+          case R:
+            result.push("z'");
+            break;
+          case D:
+            result.push("z2");
+        }
+        return result.join(' ');
+      }
+
+      static inverse(arg) {
+        var face, k, len, move, power, result, str;
+        result = (function() {
+          var k, len, ref, results;
+          ref = parseAlg(arg);
+          results = [];
+          for (k = 0, len = ref.length; k < len; k++) {
+            move = ref[k];
+            face = move / 3 | 0;
+            power = move % 3;
+            results.push(face * 3 + -(power - 1) + 1);
+          }
+          return results;
+        })();
+        result.reverse();
+        if (typeof arg === 'string') {
+          str = '';
+          for (k = 0, len = result.length; k < len; k++) {
+            move = result[k];
+            face = move / 3 | 0;
+            power = move % 3;
+            str += faceNames[face];
+            if (power === 1) {
+              str += '2';
+            } else if (power === 2) {
+              str += "'";
+            }
+            str += ' ';
+          }
+          return str.substring(0, str.length - 1);
+        } else if (arg.length != null) {
+          return result;
+        } else {
+          return result[0];
+        }
+      }
+
+    };
+
+    Cube.prototype.randomize = (function() {
+      var arePermutationsValid, generateValidRandomOrientation, generateValidRandomPermutation, getNumSwaps, isOrientationValid, randint, randomizeOrientation, result, shuffle;
+      randint = function(min, max) {
+        return min + Math.floor(Math.random() * (max - min + 1));
+      };
+      // Fisher-Yates shuffle adapted from https://stackoverflow.com/questions/2450954/how-to-randomize-shuffle-a-javascript-array
+      shuffle = function(array) {
+        var currentIndex, randomIndex, temporaryValue;
+        currentIndex = array.length;
+        // While there remain elements to shuffle...
+        while (currentIndex !== 0) {
+          // Pick a remaining element...
+          randomIndex = randint(0, currentIndex - 1);
+          currentIndex -= 1;
+          // And swap it with the current element.
+          temporaryValue = array[currentIndex];
+          [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+        }
+      };
+      getNumSwaps = function(arr) {
+        var cur, cycleLength, i, k, numSwaps, ref, seen, x;
+        numSwaps = 0;
+        seen = (function() {
+          var k, ref, results;
+          results = [];
+          for (x = k = 0, ref = arr.length - 1; (0 <= ref ? k <= ref : k >= ref); x = 0 <= ref ? ++k : --k) {
+            results.push(false);
+          }
+          return results;
+        })();
+        while (true) {
+          // We compute the cycle decomposition
+          cur = -1;
+          for (i = k = 0, ref = arr.length - 1; (0 <= ref ? k <= ref : k >= ref); i = 0 <= ref ? ++k : --k) {
+            if (!seen[i]) {
+              cur = i;
+              break;
+            }
+          }
+          if (cur === -1) {
+            break;
+          }
+          cycleLength = 0;
+          while (!seen[cur]) {
+            seen[cur] = true;
+            cycleLength++;
+            cur = arr[cur];
+          }
+          // A cycle is equivalent to cycleLength + 1 swaps
+          numSwaps += cycleLength + 1;
+        }
+        return numSwaps;
+      };
+      arePermutationsValid = function(cp, ep) {
+        var numSwaps;
+        numSwaps = getNumSwaps(ep) + getNumSwaps(cp);
+        return numSwaps % 2 === 0;
+      };
+      generateValidRandomPermutation = function(cp, ep) {
+        // Each shuffle only takes around 12 operations and there's a 50%
+        // chance of a valid permutation so it'll finish in very good time
+        shuffle(ep);
+        shuffle(cp);
+        while (!arePermutationsValid(cp, ep)) {
+          shuffle(ep);
+          shuffle(cp);
+        }
+      };
+      randomizeOrientation = function(arr, numOrientations) {
+        var i, k, ori, ref;
+        ori = 0;
+        for (i = k = 0, ref = arr.length - 1; (0 <= ref ? k <= ref : k >= ref); i = 0 <= ref ? ++k : --k) {
+          ori += (arr[i] = randint(0, numOrientations - 1));
+        }
+      };
+      isOrientationValid = function(arr, numOrientations) {
+        return arr.reduce(function(a, b) {
+          return a + b;
+        }) % numOrientations === 0;
+      };
+      generateValidRandomOrientation = function(co, eo) {
+        // There is a 1/2 and 1/3 probably respectively of each of these
+        // succeeding so the probability of them running 10 times before
+        // success is already only 1% and only gets exponentially lower
+        // and each generation is only in the 10s of operations which is nothing
+        randomizeOrientation(co, 3);
+        while (!isOrientationValid(co, 3)) {
+          randomizeOrientation(co, 3);
+        }
+        randomizeOrientation(eo, 2);
+        while (!isOrientationValid(eo, 2)) {
+          randomizeOrientation(eo, 2);
+        }
+      };
+      result = function() {
+        generateValidRandomPermutation(this.cp, this.ep);
+        generateValidRandomOrientation(this.co, this.eo);
+        return this;
+      };
+      return result;
+    })();
+
+    Cube.moves = [
+      {
+        // U
+        center: [0, 1, 2, 3, 4, 5],
+        cp: [UBR,
+      URF,
+      UFL,
+      ULB,
+      DFR,
+      DLF,
+      DBL,
+      DRB],
+        co: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0],
+        ep: [UB,
+      UR,
+      UF,
+      UL,
+      DR,
+      DF,
+      DL,
+      DB,
+      FR,
+      FL,
+      BL,
+      BR],
+        eo: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0]
+      },
+      {
+        // R
+        center: [0, 1, 2, 3, 4, 5],
+        cp: [DFR,
+      UFL,
+      ULB,
+      URF,
+      DRB,
+      DLF,
+      DBL,
+      UBR],
+        co: [2,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      2],
+        ep: [FR,
+      UF,
+      UL,
+      UB,
+      BR,
+      DF,
+      DL,
+      DB,
+      DR,
+      FL,
+      BL,
+      UR],
+        eo: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0]
+      },
+      {
+        // F
+        center: [0, 1, 2, 3, 4, 5],
+        cp: [UFL,
+      DLF,
+      ULB,
+      UBR,
+      URF,
+      DFR,
+      DBL,
+      DRB],
+        co: [1,
+      2,
+      0,
+      0,
+      2,
+      1,
+      0,
+      0],
+        ep: [UR,
+      FL,
+      UL,
+      UB,
+      DR,
+      FR,
+      DL,
+      DB,
+      UF,
+      DF,
+      BL,
+      BR],
+        eo: [0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0]
+      },
+      {
+        // D
+        center: [0, 1, 2, 3, 4, 5],
+        cp: [URF,
+      UFL,
+      ULB,
+      UBR,
+      DLF,
+      DBL,
+      DRB,
+      DFR],
+        co: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0],
+        ep: [UR,
+      UF,
+      UL,
+      UB,
+      DF,
+      DL,
+      DB,
+      DR,
+      FR,
+      FL,
+      BL,
+      BR],
+        eo: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0]
+      },
+      {
+        // L
+        center: [0, 1, 2, 3, 4, 5],
+        cp: [URF,
+      ULB,
+      DBL,
+      UBR,
+      DFR,
+      UFL,
+      DLF,
+      DRB],
+        co: [0,
+      1,
+      2,
+      0,
+      0,
+      2,
+      1,
+      0],
+        ep: [UR,
+      UF,
+      BL,
+      UB,
+      DR,
+      DF,
+      FL,
+      DB,
+      FR,
+      UL,
+      DL,
+      BR],
+        eo: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0]
+      },
+      {
+        // B
+        center: [0, 1, 2, 3, 4, 5],
+        cp: [URF,
+      UFL,
+      UBR,
+      DRB,
+      DFR,
+      DLF,
+      ULB,
+      DBL],
+        co: [0,
+      0,
+      1,
+      2,
+      0,
+      0,
+      2,
+      1],
+        ep: [UR,
+      UF,
+      UL,
+      BR,
+      DR,
+      DF,
+      DL,
+      BL,
+      FR,
+      FL,
+      UB,
+      DB],
+        eo: [0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1]
+      },
+      {
+        // E
+        center: [U,
+      F,
+      L,
+      D,
+      B,
+      R],
+        cp: [URF,
+      UFL,
+      ULB,
+      UBR,
+      DFR,
+      DLF,
+      DBL,
+      DRB],
+        co: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0],
+        ep: [UR,
+      UF,
+      UL,
+      UB,
+      DR,
+      DF,
+      DL,
+      DB,
+      FL,
+      BL,
+      BR,
+      FR],
+        eo: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1]
+      },
+      {
+        // M
+        center: [B,
+      R,
+      U,
+      F,
+      L,
+      D],
+        cp: [URF,
+      UFL,
+      ULB,
+      UBR,
+      DFR,
+      DLF,
+      DBL,
+      DRB],
+        co: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0],
+        ep: [UR,
+      UB,
+      UL,
+      DB,
+      DR,
+      UF,
+      DL,
+      DF,
+      FR,
+      FL,
+      BL,
+      BR],
+        eo: [0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0]
+      },
+      {
+        // S
+        center: [L,
+      U,
+      F,
+      R,
+      D,
+      B],
+        cp: [URF,
+      UFL,
+      ULB,
+      UBR,
+      DFR,
+      DLF,
+      DBL,
+      DRB],
+        co: [0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0],
+        ep: [UL,
+      UF,
+      DL,
+      UB,
+      UR,
+      DF,
+      DR,
+      DB,
+      FR,
+      FL,
+      BL,
+      BR],
+        eo: [1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0]
+      }
+    ];
+
+    faceNums = {
+      U: 0,
+      R: 1,
+      F: 2,
+      D: 3,
+      L: 4,
+      B: 5,
+      E: 6,
+      M: 7,
+      S: 8,
+      x: 9,
+      y: 10,
+      z: 11,
+      u: 12,
+      r: 13,
+      f: 14,
+      d: 15,
+      l: 16,
+      b: 17
+    };
+
+    faceNames = {
+      0: 'U',
+      1: 'R',
+      2: 'F',
+      3: 'D',
+      4: 'L',
+      5: 'B',
+      6: 'E',
+      7: 'M',
+      8: 'S',
+      9: 'x',
+      10: 'y',
+      11: 'z',
+      12: 'u',
+      13: 'r',
+      14: 'f',
+      15: 'd',
+      16: 'l',
+      17: 'b'
+    };
+
+    parseAlg = function(arg) {
+      var k, len, move, part, power, ref, results;
+      if (typeof arg === 'string') {
+        ref = arg.split(/\s+/);
+        // String
+        results = [];
+        for (k = 0, len = ref.length; k < len; k++) {
+          part = ref[k];
+          if (part.length === 0) {
+            // First and last can be empty
+            continue;
+          }
+          if (part.length > 2) {
+            throw new Error(`Invalid move: ${part}`);
+          }
+          move = faceNums[part[0]];
+          if (move === void 0) {
+            throw new Error(`Invalid move: ${part}`);
+          }
+          if (part.length === 1) {
+            power = 0;
+          } else {
+            if (part[1] === '2') {
+              power = 1;
+            } else if (part[1] === "'") {
+              power = 2;
+            } else {
+              throw new Error(`Invalid move: ${part}`);
+            }
+          }
+          results.push(move * 3 + power);
+        }
+        return results;
+      } else if (arg.length != null) {
+        // Already an array
+        return arg;
+      } else {
+        // A single move
+        return [arg];
+      }
+    };
+
+    // x
+    Cube.moves.push(new Cube().move("R M' L'").toJSON());
+
+    // y
+    Cube.moves.push(new Cube().move("U E' D'").toJSON());
+
+    // z
+    Cube.moves.push(new Cube().move("F S B'").toJSON());
+
+    // u
+    Cube.moves.push(new Cube().move("U E'").toJSON());
+
+    // r
+    Cube.moves.push(new Cube().move("R M'").toJSON());
+
+    // f
+    Cube.moves.push(new Cube().move("F S").toJSON());
+
+    // d
+    Cube.moves.push(new Cube().move("D E").toJSON());
+
+    // l
+    Cube.moves.push(new Cube().move("L M").toJSON());
+
+    // b
+    Cube.moves.push(new Cube().move("B S'").toJSON());
+
+    return Cube;
+
+  }).call(this);
+
+  //# Globals
+  if (typeof module !== "undefined" && module !== null) {
+    module.exports = Cube;
+  } else {
+    this.Cube = Cube;
+  }
+
+}).call(this);
+
+(function() {
+  var B, BL, BR, Cnk, Cube, D, DB, DBL, DF, DFR, DL, DLF, DR, DRB, F, FL, FR, Include, L, N_FLIP, N_FRtoBR, N_PARITY, N_SLICE1, N_SLICE2, N_TWIST, N_UBtoDF, N_URFtoDLF, N_URtoDF, N_URtoUL, R, U, UB, UBR, UF, UFL, UL, ULB, UR, URF, allMoves1, allMoves2, computeMoveTable, computePruningTable, faceNames, faceNums, factorial, key, max, mergeURtoDF, moveTableParams, nextMoves1, nextMoves2, permutationIndex, pruning, pruningTableParams, rotateLeft, rotateRight, value,
+    indexOf = [].indexOf;
+
+  Cube = this.Cube || require('./cube');
+
+  // Centers
+  [U, R, F, D, L, B] = [0, 1, 2, 3, 4, 5];
+
+  // Corners
+  [URF, UFL, ULB, UBR, DFR, DLF, DBL, DRB] = [0, 1, 2, 3, 4, 5, 6, 7];
+
+  // Edges
+  [UR, UF, UL, UB, DR, DF, DL, DB, FR, FL, BL, BR] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+
+  //# Helpers
+
+  // n choose k, i.e. the binomial coeffiecient
+  Cnk = function(n, k) {
+    var i, j, s;
+    if (n < k) {
+      return 0;
+    }
+    if (k > n / 2) {
+      k = n - k;
+    }
+    s = 1;
+    i = n;
+    j = 1;
+    while (i !== n - k) {
+      s *= i;
+      s /= j;
+      i--;
+      j++;
+    }
+    return s;
+  };
+
+  // n!
+  factorial = function(n) {
+    var f, i, m, ref;
+    f = 1;
+    for (i = m = 2, ref = n; (2 <= ref ? m <= ref : m >= ref); i = 2 <= ref ? ++m : --m) {
+      f *= i;
+    }
+    return f;
+  };
+
+  // Maximum of two values
+  max = function(a, b) {
+    if (a > b) {
+      return a;
+    } else {
+      return b;
+    }
+  };
+
+  // Rotate elements between l and r left by one place
+  rotateLeft = function(array, l, r) {
+    var i, m, ref, ref1, tmp;
+    tmp = array[l];
+    for (i = m = ref = l, ref1 = r - 1; (ref <= ref1 ? m <= ref1 : m >= ref1); i = ref <= ref1 ? ++m : --m) {
+      array[i] = array[i + 1];
+    }
+    return array[r] = tmp;
+  };
+
+  // Rotate elements between l and r right by one place
+  rotateRight = function(array, l, r) {
+    var i, m, ref, ref1, tmp;
+    tmp = array[r];
+    for (i = m = ref = r, ref1 = l + 1; (ref <= ref1 ? m <= ref1 : m >= ref1); i = ref <= ref1 ? ++m : --m) {
+      array[i] = array[i - 1];
+    }
+    return array[l] = tmp;
+  };
+
+  // Generate a function that computes permutation indices.
+
+  // The permutation index actually encodes two indices: Combination,
+  // i.e. positions of the cubies start..end (A) and their respective
+  // permutation (B). The maximum value for B is
+
+  //   maxB = (end - start + 1)!
+
+  // and the index is A * maxB + B
+  permutationIndex = function(context, start, end, fromEnd = false) {
+    var i, maxAll, maxB, maxOur, our, permName;
+    maxOur = end - start;
+    maxB = factorial(maxOur + 1);
+    if (context === 'corners') {
+      maxAll = 7;
+      permName = 'cp';
+    } else {
+      maxAll = 11;
+      permName = 'ep';
+    }
+    our = (function() {
+      var m, ref, results;
+      results = [];
+      for (i = m = 0, ref = maxOur; (0 <= ref ? m <= ref : m >= ref); i = 0 <= ref ? ++m : --m) {
+        results.push(0);
+      }
+      return results;
+    })();
+    return function(index) {
+      var a, b, c, j, k, m, o, p, perm, q, ref, ref1, ref10, ref2, ref3, ref4, ref5, ref6, ref7, ref8, ref9, t, u, w, x, y, z;
+      if (index != null) {
+        for (i = m = 0, ref = maxOur; (0 <= ref ? m <= ref : m >= ref); i = 0 <= ref ? ++m : --m) {
+          // Reset our to [start..end]
+          our[i] = i + start;
+        }
+        b = index % maxB; // permutation
+        a = index / maxB | 0; // combination
+        
+        // Invalidate all edges
+        perm = this[permName];
+        for (i = o = 0, ref1 = maxAll; (0 <= ref1 ? o <= ref1 : o >= ref1); i = 0 <= ref1 ? ++o : --o) {
+          perm[i] = -1;
+        }
+// Generate permutation from index b
+        for (j = p = 1, ref2 = maxOur; (1 <= ref2 ? p <= ref2 : p >= ref2); j = 1 <= ref2 ? ++p : --p) {
+          k = b % (j + 1);
+          b = b / (j + 1) | 0;
+          // TODO: Implement rotateRightBy(our, 0, j, k)
+          while (k > 0) {
+            rotateRight(our, 0, j);
+            k--;
+          }
+        }
+        // Generate combination and set our edges
+        x = maxOur;
+        if (fromEnd) {
+          for (j = q = 0, ref3 = maxAll; (0 <= ref3 ? q <= ref3 : q >= ref3); j = 0 <= ref3 ? ++q : --q) {
+            c = Cnk(maxAll - j, x + 1);
+            if (a - c >= 0) {
+              perm[j] = our[maxOur - x];
+              a -= c;
+              x--;
+            }
+          }
+        } else {
+          for (j = t = ref4 = maxAll; (ref4 <= 0 ? t <= 0 : t >= 0); j = ref4 <= 0 ? ++t : --t) {
+            c = Cnk(j, x + 1);
+            if (a - c >= 0) {
+              perm[j] = our[x];
+              a -= c;
+              x--;
+            }
+          }
+        }
+        return this;
+      } else {
+        perm = this[permName];
+        for (i = u = 0, ref5 = maxOur; (0 <= ref5 ? u <= ref5 : u >= ref5); i = 0 <= ref5 ? ++u : --u) {
+          our[i] = -1;
+        }
+        a = b = x = 0;
+        // Compute the index a < ((maxAll + 1) choose (maxOur + 1)) and
+        // the permutation
+        if (fromEnd) {
+          for (j = w = ref6 = maxAll; (ref6 <= 0 ? w <= 0 : w >= 0); j = ref6 <= 0 ? ++w : --w) {
+            if ((start <= (ref7 = perm[j]) && ref7 <= end)) {
+              a += Cnk(maxAll - j, x + 1);
+              our[maxOur - x] = perm[j];
+              x++;
+            }
+          }
+        } else {
+          for (j = y = 0, ref8 = maxAll; (0 <= ref8 ? y <= ref8 : y >= ref8); j = 0 <= ref8 ? ++y : --y) {
+            if ((start <= (ref9 = perm[j]) && ref9 <= end)) {
+              a += Cnk(j, x + 1);
+              our[x] = perm[j];
+              x++;
+            }
+          }
+        }
+// Compute the index b < (maxOur + 1)! for the permutation
+        for (j = z = ref10 = maxOur; (ref10 <= 0 ? z <= 0 : z >= 0); j = ref10 <= 0 ? ++z : --z) {
+          k = 0;
+          while (our[j] !== start + j) {
+            rotateLeft(our, 0, j);
+            k++;
+          }
+          b = (j + 1) * b + k;
+        }
+        return a * maxB + b;
+      }
+    };
+  };
+
+  Include = {
+    // The twist of the 8 corners, 0 <= twist < 3^7. The orientation of
+    // the DRB corner is fully determined by the orientation of the other
+    // corners.
+    twist: function(twist) {
+      var i, m, o, ori, parity, v;
+      if (twist != null) {
+        parity = 0;
+        for (i = m = 6; m >= 0; i = --m) {
+          ori = twist % 3;
+          twist = (twist / 3) | 0;
+          this.co[i] = ori;
+          parity += ori;
+        }
+        this.co[7] = (3 - parity % 3) % 3;
+        return this;
+      } else {
+        v = 0;
+        for (i = o = 0; o <= 6; i = ++o) {
+          v = 3 * v + this.co[i];
+        }
+        return v;
+      }
+    },
+    // The flip of the 12 edges, 0 <= flip < 2^11. The orientation of the
+    // BR edge is fully determined by the orientation of the other edges.
+    flip: function(flip) {
+      var i, m, o, ori, parity, v;
+      if (flip != null) {
+        parity = 0;
+        for (i = m = 10; m >= 0; i = --m) {
+          ori = flip % 2;
+          flip = flip / 2 | 0;
+          this.eo[i] = ori;
+          parity += ori;
+        }
+        this.eo[11] = (2 - parity % 2) % 2;
+        return this;
+      } else {
+        v = 0;
+        for (i = o = 0; o <= 10; i = ++o) {
+          v = 2 * v + this.eo[i];
+        }
+        return v;
+      }
+    },
+    // Parity of the corner permutation
+    cornerParity: function() {
+      var i, j, m, o, ref, ref1, ref2, ref3, s;
+      s = 0;
+      for (i = m = ref = DRB, ref1 = URF + 1; (ref <= ref1 ? m <= ref1 : m >= ref1); i = ref <= ref1 ? ++m : --m) {
+        for (j = o = ref2 = i - 1, ref3 = URF; (ref2 <= ref3 ? o <= ref3 : o >= ref3); j = ref2 <= ref3 ? ++o : --o) {
+          if (this.cp[j] > this.cp[i]) {
+            s++;
+          }
+        }
+      }
+      return s % 2;
+    },
+    // Parity of the edges permutation. Parity of corners and edges are
+    // the same if the cube is solvable.
+    edgeParity: function() {
+      var i, j, m, o, ref, ref1, ref2, ref3, s;
+      s = 0;
+      for (i = m = ref = BR, ref1 = UR + 1; (ref <= ref1 ? m <= ref1 : m >= ref1); i = ref <= ref1 ? ++m : --m) {
+        for (j = o = ref2 = i - 1, ref3 = UR; (ref2 <= ref3 ? o <= ref3 : o >= ref3); j = ref2 <= ref3 ? ++o : --o) {
+          if (this.ep[j] > this.ep[i]) {
+            s++;
+          }
+        }
+      }
+      return s % 2;
+    },
+    // Permutation of the six corners URF, UFL, ULB, UBR, DFR, DLF
+    URFtoDLF: permutationIndex('corners', URF, DLF),
+    // Permutation of the three edges UR, UF, UL
+    URtoUL: permutationIndex('edges', UR, UL),
+    // Permutation of the three edges UB, DR, DF
+    UBtoDF: permutationIndex('edges', UB, DF),
+    // Permutation of the six edges UR, UF, UL, UB, DR, DF
+    URtoDF: permutationIndex('edges', UR, DF),
+    // Permutation of the equator slice edges FR, FL, BL and BR
+    FRtoBR: permutationIndex('edges', FR, BR, true)
+  };
+
+  for (key in Include) {
+    value = Include[key];
+    Cube.prototype[key] = value;
+  }
+
+  computeMoveTable = function(context, coord, size) {
+    var apply, cube, i, inner, j, k, m, move, o, p, ref, results;
+    // Loop through all valid values for the coordinate, setting cube's
+    // state in each iteration. Then apply each of the 18 moves to the
+    // cube, and compute the resulting coordinate.
+    apply = context === 'corners' ? 'cornerMultiply' : 'edgeMultiply';
+    cube = new Cube;
+    results = [];
+    for (i = m = 0, ref = size - 1; (0 <= ref ? m <= ref : m >= ref); i = 0 <= ref ? ++m : --m) {
+      cube[coord](i);
+      inner = [];
+      for (j = o = 0; o <= 5; j = ++o) {
+        move = Cube.moves[j];
+        for (k = p = 0; p <= 2; k = ++p) {
+          cube[apply](move);
+          inner.push(cube[coord]());
+        }
+        // 4th face turn restores the cube
+        cube[apply](move);
+      }
+      results.push(inner);
+    }
+    return results;
+  };
+
+  // Because we only have the phase 2 URtoDF coordinates, we need to
+  // merge the URtoUL and UBtoDF coordinates to URtoDF in the beginning
+  // of phase 2.
+  mergeURtoDF = (function() {
+    var a, b;
+    a = new Cube;
+    b = new Cube;
+    return function(URtoUL, UBtoDF) {
+      var i, m;
+      // Collisions can be found because unset are set to -1
+      a.URtoUL(URtoUL);
+      b.UBtoDF(UBtoDF);
+      for (i = m = 0; m <= 7; i = ++m) {
+        if (a.ep[i] !== -1) {
+          if (b.ep[i] !== -1) {
+            return -1; // collision
+          } else {
+            b.ep[i] = a.ep[i];
+          }
+        }
+      }
+      return b.URtoDF();
+    };
+  })();
+
+  N_TWIST = 2187; // 3^7 corner orientations
+
+  N_FLIP = 2048; // 2^11 possible edge flips
+
+  N_PARITY = 2; // 2 possible parities
+
+  N_FRtoBR = 11880; // 12!/(12-4)! permutations of FR..BR edges
+
+  N_SLICE1 = 495; // (12 choose 4) possible positions of FR..BR edges
+
+  N_SLICE2 = 24; // 4! permutations of FR..BR edges in phase 2
+
+  N_URFtoDLF = 20160; // 8!/(8-6)! permutations of URF..DLF corners
+
+  
+  // The URtoDF move table is only computed for phase 2 because the full
+  // table would have >650000 entries
+  N_URtoDF = 20160; // 8!/(8-6)! permutation of UR..DF edges in phase 2
+
+  N_URtoUL = 1320; // 12!/(12-3)! permutations of UR..UL edges
+
+  N_UBtoDF = 1320; // 12!/(12-3)! permutations of UB..DF edges
+
+  
+  // The move table for parity is so small that it's included here
+  Cube.moveTables = {
+    parity: [[1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]],
+    twist: null,
+    flip: null,
+    FRtoBR: null,
+    URFtoDLF: null,
+    URtoDF: null,
+    URtoUL: null,
+    UBtoDF: null,
+    mergeURtoDF: null
+  };
+
+  // Other move tables are computed on the fly
+  moveTableParams = {
+    // name: [scope, size]
+    twist: ['corners', N_TWIST],
+    flip: ['edges', N_FLIP],
+    FRtoBR: ['edges', N_FRtoBR],
+    URFtoDLF: ['corners', N_URFtoDLF],
+    URtoDF: ['edges', N_URtoDF],
+    URtoUL: ['edges', N_URtoUL],
+    UBtoDF: ['edges', N_UBtoDF],
+    mergeURtoDF: []
+  };
+
+  Cube.computeMoveTables = function(...tables) {
+    var len, m, name, scope, size, tableName;
+    if (tables.length === 0) {
+      tables = (function() {
+        var results;
+        results = [];
+        for (name in moveTableParams) {
+          results.push(name);
+        }
+        return results;
+      })();
+    }
+    for (m = 0, len = tables.length; m < len; m++) {
+      tableName = tables[m];
+      if (this.moveTables[tableName] !== null) {
+        // Already computed
+        continue;
+      }
+      if (tableName === 'mergeURtoDF') {
+        this.moveTables.mergeURtoDF = (function() {
+          var UBtoDF, URtoUL, o, results;
+          results = [];
+          for (URtoUL = o = 0; o <= 335; URtoUL = ++o) {
+            results.push((function() {
+              var p, results1;
+              results1 = [];
+              for (UBtoDF = p = 0; p <= 335; UBtoDF = ++p) {
+                results1.push(mergeURtoDF(URtoUL, UBtoDF));
+              }
+              return results1;
+            })());
+          }
+          return results;
+        })();
+      } else {
+        [scope, size] = moveTableParams[tableName];
+        this.moveTables[tableName] = computeMoveTable(scope, tableName, size);
+      }
+    }
+    return this;
+  };
+
+  // Phase 1: All moves are valid
+  allMoves1 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+
+  // The list of next valid phase 1 moves when the given face was turned
+  // in the last move
+  nextMoves1 = (function() {
+    var face, lastFace, m, next, o, p, power, results;
+    results = [];
+    for (lastFace = m = 0; m <= 5; lastFace = ++m) {
+      next = [];
+// Don't allow commuting moves, e.g. U U'. Also make sure that
+// opposite faces are always moved in the same order, i.e. allow
+// U D but no D U. This avoids sequences like U D U'.
+      for (face = o = 0; o <= 5; face = ++o) {
+        if (face !== lastFace && face !== lastFace - 3) {
+// single, double or inverse move
+          for (power = p = 0; p <= 2; power = ++p) {
+            next.push(face * 3 + power);
+          }
+        }
+      }
+      results.push(next);
+    }
+    return results;
+  })();
+
+  // Phase 2: Double moves of all faces plus quarter moves of U and D
+  allMoves2 = [0, 1, 2, 4, 7, 9, 10, 11, 13, 16];
+
+  nextMoves2 = (function() {
+    var face, lastFace, len, m, next, o, p, power, powers, results;
+    results = [];
+    for (lastFace = m = 0; m <= 5; lastFace = ++m) {
+      next = [];
+      for (face = o = 0; o <= 5; face = ++o) {
+        if (!(face !== lastFace && face !== lastFace - 3)) {
+          continue;
+        }
+        // Allow all moves of U and D and double moves of others
+        powers = face === 0 || face === 3 ? [0, 1, 2] : [1];
+        for (p = 0, len = powers.length; p < len; p++) {
+          power = powers[p];
+          next.push(face * 3 + power);
+        }
+      }
+      results.push(next);
+    }
+    return results;
+  })();
+
+  // 8 values are encoded in one number
+  pruning = function(table, index, value) {
+    var pos, shift, slot;
+    pos = index % 8;
+    slot = index >> 3;
+    shift = pos << 2;
+    if (value != null) {
+      // Set
+      table[slot] &= ~(0xF << shift);
+      table[slot] |= value << shift;
+      return value;
+    } else {
+      // Get
+      return (table[slot] & (0xF << shift)) >>> shift;
+    }
+  };
+
+  computePruningTable = function(phase, size, currentCoords, nextIndex) {
+    var current, depth, done, index, len, m, move, moves, next, o, ref, table, x;
+    // Initialize all values to 0xF
+    table = (function() {
+      var m, ref, results;
+      results = [];
+      for (x = m = 0, ref = Math.ceil(size / 8) - 1; (0 <= ref ? m <= ref : m >= ref); x = 0 <= ref ? ++m : --m) {
+        results.push(0xFFFFFFFF);
+      }
+      return results;
+    })();
+    if (phase === 1) {
+      moves = allMoves1;
+    } else {
+      moves = allMoves2;
+    }
+    depth = 0;
+    pruning(table, 0, depth);
+    done = 1;
+    // In each iteration, take each state found in the previous depth and
+    // compute the next state. Stop when all states have been assigned a
+    // depth.
+    while (done !== size) {
+      for (index = m = 0, ref = size - 1; (0 <= ref ? m <= ref : m >= ref); index = 0 <= ref ? ++m : --m) {
+        if (!(pruning(table, index) === depth)) {
+          continue;
+        }
+        current = currentCoords(index);
+        for (o = 0, len = moves.length; o < len; o++) {
+          move = moves[o];
+          next = nextIndex(current, move);
+          if (pruning(table, next) === 0xF) {
+            pruning(table, next, depth + 1);
+            done++;
+          }
+        }
+      }
+      depth++;
+    }
+    return table;
+  };
+
+  Cube.pruningTables = {
+    sliceTwist: null,
+    sliceFlip: null,
+    sliceURFtoDLFParity: null,
+    sliceURtoDFParity: null
+  };
+
+  pruningTableParams = {
+    // name: [phase, size, currentCoords, nextIndex]
+    sliceTwist: [
+      1,
+      N_SLICE1 * N_TWIST,
+      function(index) {
+        return [index % N_SLICE1,
+      index / N_SLICE1 | 0];
+      },
+      function(current,
+      move) {
+        var newSlice,
+      newTwist,
+      slice,
+      twist;
+        [slice,
+      twist] = current;
+        newSlice = Cube.moveTables.FRtoBR[slice * 24][move] / 24 | 0;
+        newTwist = Cube.moveTables.twist[twist][move];
+        return newTwist * N_SLICE1 + newSlice;
+      }
+    ],
+    sliceFlip: [
+      1,
+      N_SLICE1 * N_FLIP,
+      function(index) {
+        return [index % N_SLICE1,
+      index / N_SLICE1 | 0];
+      },
+      function(current,
+      move) {
+        var flip,
+      newFlip,
+      newSlice,
+      slice;
+        [slice,
+      flip] = current;
+        newSlice = Cube.moveTables.FRtoBR[slice * 24][move] / 24 | 0;
+        newFlip = Cube.moveTables.flip[flip][move];
+        return newFlip * N_SLICE1 + newSlice;
+      }
+    ],
+    sliceURFtoDLFParity: [
+      2,
+      N_SLICE2 * N_URFtoDLF * N_PARITY,
+      function(index) {
+        return [index % 2,
+      (index / 2 | 0) % N_SLICE2,
+      (index / 2 | 0) / N_SLICE2 | 0];
+      },
+      function(current,
+      move) {
+        var URFtoDLF,
+      newParity,
+      newSlice,
+      newURFtoDLF,
+      parity,
+      slice;
+        [parity,
+      slice,
+      URFtoDLF] = current;
+        newParity = Cube.moveTables.parity[parity][move];
+        newSlice = Cube.moveTables.FRtoBR[slice][move];
+        newURFtoDLF = Cube.moveTables.URFtoDLF[URFtoDLF][move];
+        return (newURFtoDLF * N_SLICE2 + newSlice) * 2 + newParity;
+      }
+    ],
+    sliceURtoDFParity: [
+      2,
+      N_SLICE2 * N_URtoDF * N_PARITY,
+      function(index) {
+        return [index % 2,
+      (index / 2 | 0) % N_SLICE2,
+      (index / 2 | 0) / N_SLICE2 | 0];
+      },
+      function(current,
+      move) {
+        var URtoDF,
+      newParity,
+      newSlice,
+      newURtoDF,
+      parity,
+      slice;
+        [parity,
+      slice,
+      URtoDF] = current;
+        newParity = Cube.moveTables.parity[parity][move];
+        newSlice = Cube.moveTables.FRtoBR[slice][move];
+        newURtoDF = Cube.moveTables.URtoDF[URtoDF][move];
+        return (newURtoDF * N_SLICE2 + newSlice) * 2 + newParity;
+      }
+    ]
+  };
+
+  Cube.computePruningTables = function(...tables) {
+    var len, m, name, params, tableName;
+    if (tables.length === 0) {
+      tables = (function() {
+        var results;
+        results = [];
+        for (name in pruningTableParams) {
+          results.push(name);
+        }
+        return results;
+      })();
+    }
+    for (m = 0, len = tables.length; m < len; m++) {
+      tableName = tables[m];
+      if (this.pruningTables[tableName] !== null) {
+        // Already computed
+        continue;
+      }
+      params = pruningTableParams[tableName];
+      this.pruningTables[tableName] = computePruningTable(...params);
+    }
+    return this;
+  };
+
+  Cube.initSolver = function() {
+    Cube.computeMoveTables();
+    return Cube.computePruningTables();
+  };
+
+  Cube.prototype.solveUpright = function(maxDepth = 22) {
+    var State, freeStates, moveNames, phase1, phase1search, phase2, phase2search, solution, state, x;
+    // Names for all moves, i.e. U, U2, U', F, F2, ...
+    moveNames = (function() {
+      var face, faceName, m, o, power, powerName, result;
+      faceName = ['U', 'R', 'F', 'D', 'L', 'B'];
+      powerName = ['', '2', "'"];
+      result = [];
+      for (face = m = 0; m <= 5; face = ++m) {
+        for (power = o = 0; o <= 2; power = ++o) {
+          result.push(faceName[face] + powerName[power]);
+        }
+      }
+      return result;
+    })();
+    State = class State {
+      constructor(cube) {
+        this.parent = null;
+        this.lastMove = null;
+        this.depth = 0;
+        if (cube) {
+          this.init(cube);
+        }
+      }
+
+      init(cube) {
+        // Phase 1 coordinates
+        this.flip = cube.flip();
+        this.twist = cube.twist();
+        this.slice = cube.FRtoBR() / N_SLICE2 | 0;
+        // Phase 2 coordinates
+        this.parity = cube.cornerParity();
+        this.URFtoDLF = cube.URFtoDLF();
+        this.FRtoBR = cube.FRtoBR();
+        // These are later merged to URtoDF when phase 2 begins
+        this.URtoUL = cube.URtoUL();
+        this.UBtoDF = cube.UBtoDF();
+        return this;
+      }
+
+      solution() {
+        if (this.parent) {
+          return this.parent.solution() + moveNames[this.lastMove] + ' ';
+        } else {
+          return '';
+        }
+      }
+
+      //# Helpers
+      move(table, index, move) {
+        return Cube.moveTables[table][index][move];
+      }
+
+      pruning(table, index) {
+        return pruning(Cube.pruningTables[table], index);
+      }
+
+      //# Phase 1
+
+      // Return the next valid phase 1 moves for this state
+      moves1() {
+        if (this.lastMove !== null) {
+          return nextMoves1[this.lastMove / 3 | 0];
+        } else {
+          return allMoves1;
+        }
+      }
+
+      // Compute the minimum number of moves to the end of phase 1
+      minDist1() {
+        var d1, d2;
+        // The maximum number of moves to the end of phase 1 wrt. the
+        // combination flip and slice coordinates only
+        d1 = this.pruning('sliceFlip', N_SLICE1 * this.flip + this.slice);
+        // The combination of twist and slice coordinates
+        d2 = this.pruning('sliceTwist', N_SLICE1 * this.twist + this.slice);
+        // The true minimal distance is the maximum of these two
+        return max(d1, d2);
+      }
+
+      // Compute the next phase 1 state for the given move
+      next1(move) {
+        var next;
+        next = freeStates.pop();
+        next.parent = this;
+        next.lastMove = move;
+        next.depth = this.depth + 1;
+        next.flip = this.move('flip', this.flip, move);
+        next.twist = this.move('twist', this.twist, move);
+        next.slice = this.move('FRtoBR', this.slice * 24, move) / 24 | 0;
+        return next;
+      }
+
+      //# Phase 2
+
+      // Return the next valid phase 2 moves for this state
+      moves2() {
+        if (this.lastMove !== null) {
+          return nextMoves2[this.lastMove / 3 | 0];
+        } else {
+          return allMoves2;
+        }
+      }
+
+      // Compute the minimum number of moves to the solved cube
+      minDist2() {
+        var d1, d2, index1, index2;
+        index1 = (N_SLICE2 * this.URtoDF + this.FRtoBR) * N_PARITY + this.parity;
+        d1 = this.pruning('sliceURtoDFParity', index1);
+        index2 = (N_SLICE2 * this.URFtoDLF + this.FRtoBR) * N_PARITY + this.parity;
+        d2 = this.pruning('sliceURFtoDLFParity', index2);
+        return max(d1, d2);
+      }
+
+      // Initialize phase 2 coordinates
+      init2(top = true) {
+        if (this.parent === null) {
+          return;
+        }
+        // For other states, the phase 2 state is computed based on
+        // parent's state.
+        // Already assigned for the initial state
+        this.parent.init2(false);
+        this.URFtoDLF = this.move('URFtoDLF', this.parent.URFtoDLF, this.lastMove);
+        this.FRtoBR = this.move('FRtoBR', this.parent.FRtoBR, this.lastMove);
+        this.parity = this.move('parity', this.parent.parity, this.lastMove);
+        this.URtoUL = this.move('URtoUL', this.parent.URtoUL, this.lastMove);
+        this.UBtoDF = this.move('UBtoDF', this.parent.UBtoDF, this.lastMove);
+        if (top) {
+          // This is the initial phase 2 state. Get the URtoDF coordinate
+          // by merging URtoUL and UBtoDF
+          return this.URtoDF = this.move('mergeURtoDF', this.URtoUL, this.UBtoDF);
+        }
+      }
+
+      // Compute the next phase 2 state for the given move
+      next2(move) {
+        var next;
+        next = freeStates.pop();
+        next.parent = this;
+        next.lastMove = move;
+        next.depth = this.depth + 1;
+        next.URFtoDLF = this.move('URFtoDLF', this.URFtoDLF, move);
+        next.FRtoBR = this.move('FRtoBR', this.FRtoBR, move);
+        next.parity = this.move('parity', this.parity, move);
+        next.URtoDF = this.move('URtoDF', this.URtoDF, move);
+        return next;
+      }
+
+    };
+    solution = null;
+    phase1search = function(state) {
+      var depth, m, ref, results;
+      depth = 0;
+      results = [];
+      for (depth = m = 1, ref = maxDepth; (1 <= ref ? m <= ref : m >= ref); depth = 1 <= ref ? ++m : --m) {
+        phase1(state, depth);
+        if (solution !== null) {
+          break;
+        }
+        results.push(depth++);
+      }
+      return results;
+    };
+    phase1 = function(state, depth) {
+      var len, m, move, next, ref, ref1, results;
+      if (depth === 0) {
+        if (state.minDist1() === 0) {
+          // Make sure we don't start phase 2 with a phase 2 move as the
+          // last move in phase 1, because phase 2 would then repeat the
+          // same move.
+          if (state.lastMove === null || (ref = state.lastMove, indexOf.call(allMoves2, ref) < 0)) {
+            return phase2search(state);
+          }
+        }
+      } else if (depth > 0) {
+        if (state.minDist1() <= depth) {
+          ref1 = state.moves1();
+          results = [];
+          for (m = 0, len = ref1.length; m < len; m++) {
+            move = ref1[m];
+            next = state.next1(move);
+            phase1(next, depth - 1);
+            freeStates.push(next);
+            if (solution !== null) {
+              break;
+            } else {
+              results.push(void 0);
+            }
+          }
+          return results;
+        }
+      }
+    };
+    phase2search = function(state) {
+      var depth, m, ref, results;
+      // Initialize phase 2 coordinates
+      state.init2();
+      results = [];
+      for (depth = m = 1, ref = maxDepth - state.depth; (1 <= ref ? m <= ref : m >= ref); depth = 1 <= ref ? ++m : --m) {
+        phase2(state, depth);
+        if (solution !== null) {
+          break;
+        }
+        results.push(depth++);
+      }
+      return results;
+    };
+    phase2 = function(state, depth) {
+      var len, m, move, next, ref, results;
+      if (depth === 0) {
+        if (state.minDist2() === 0) {
+          return solution = state.solution();
+        }
+      } else if (depth > 0) {
+        if (state.minDist2() <= depth) {
+          ref = state.moves2();
+          results = [];
+          for (m = 0, len = ref.length; m < len; m++) {
+            move = ref[m];
+            next = state.next2(move);
+            phase2(next, depth - 1);
+            freeStates.push(next);
+            if (solution !== null) {
+              break;
+            } else {
+              results.push(void 0);
+            }
+          }
+          return results;
+        }
+      }
+    };
+    freeStates = (function() {
+      var m, ref, results;
+      results = [];
+      for (x = m = 0, ref = maxDepth + 1; (0 <= ref ? m <= ref : m >= ref); x = 0 <= ref ? ++m : --m) {
+        results.push(new State);
+      }
+      return results;
+    })();
+    state = freeStates.pop().init(this);
+    phase1search(state);
+    freeStates.push(state);
+    // Trim the trailing space
+    if (solution.length > 0) {
+      solution = solution.substring(0, solution.length - 1);
+    }
+    return solution;
+  };
+
+  faceNums = {
+    U: 0,
+    R: 1,
+    F: 2,
+    D: 3,
+    L: 4,
+    B: 5
+  };
+
+  faceNames = {
+    0: 'U',
+    1: 'R',
+    2: 'F',
+    3: 'D',
+    4: 'L',
+    5: 'B'
+  };
+
+  Cube.prototype.solve = function(maxDepth = 22) {
+    var clone, len, m, move, ref, rotation, solution, upright, uprightSolution;
+    clone = this.clone();
+    upright = clone.upright();
+    clone.move(upright);
+    rotation = new Cube().move(upright).center;
+    uprightSolution = clone.solveUpright(maxDepth);
+    solution = [];
+    ref = uprightSolution.split(' ');
+    for (m = 0, len = ref.length; m < len; m++) {
+      move = ref[m];
+      solution.push(faceNames[rotation[faceNums[move[0]]]]);
+      if (move.length > 1) {
+        solution[solution.length - 1] += move[1];
+      }
+    }
+    return solution.join(' ');
+  };
+
+  Cube.scramble = function() {
+    return Cube.inverse(Cube.random().solve());
+  };
+
+}).call(this);
+
+
+</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const HEX=['#ffffff','#e02020','#12a34a','#ffd900','#ff8000','#1668e8'];
+const NAME=['सफ़ेद','लाल','हरा','पीला','नारंगी','नीला'];
+const FACE='URFDLB', ORDER=[2,1,5,4,0,3];           // scan order as indexes into FACE
+const REF=[[235,235,235],[190,30,35],[20,150,70],[235,215,40],[245,120,30],[25,80,190]];
+
+/* ---------- 3D cube ---------- */
+const pos=(f,r,c)=>[[c-1,-1,r-1],[1,r-1,1-c],[c-1,r-1,1],[c-1,1,1-r],[-1,r-1,c-1],[1-c,r-1,-1]][f];
+const FT=['rotateX(90deg)','rotateY(90deg)','','rotateX(-90deg)','rotateY(-90deg)','rotateY(180deg)'];
+const TURN={U:['Y',1,-1,-90],D:['Y',1,1,90],R:['X',0,1,90],L:['X',0,-1,-90],F:['Z',2,1,90],B:['Z',2,-1,-90]};
+const ease='cubic-bezier(.4,.1,.3,1)';
+class Cube3D{
+  constructor(host,rx,ry,drag){
+    this.wrap=document.createElement('div');this.el=document.createElement('div');this.wrap.className=this.el.className='cube';this.wrap.append(this.el);this.cubies=[];this.st=[];this.tok=0;
+    const map={};
+    for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++){
+      if(!x&&!y&&!z)continue;
+      const d=document.createElement('div');d.p=[x,y,z];d.f=FT.map(t=>{const b=document.createElement('b');b.style.transform=t+' translateZ(.5em)';d.append(b);return b});
+      map[d.p]=d;this.cubies.push(d);this.el.append(d)}
+    for(let f=0;f<6;f++)for(let i=0;i<9;i++)this.st.push(map[pos(f,i/3|0,i%3)].f[f]);
+    this.rest();this.look(rx,ry);host.append(this.wrap);
+    if(drag){let a;host.addEventListener('pointerdown',e=>{a=[e.clientX,e.clientY];host.setPointerCapture(e.pointerId)});
+      host.addEventListener('pointermove',e=>{if(!a)return;this.look(Math.max(-90,Math.min(90,this.rx-(e.clientY-a[1])*.5)),this.ry+(e.clientX-a[0])*.5);a=[e.clientX,e.clientY]});
+      for(const n of['pointerup','pointercancel'])host.addEventListener(n,()=>a=null)}
+  }
+  look(rx,ry){this.rx=rx;this.ry=ry;this.el.style.transform=`rotateX(${rx}deg) rotateY(${ry}deg)`}
+  at(d,ax,a){d.style.transform=`rotate${ax}(${a}deg) translate3d(${d.p.map(v=>v+'em').join()})`}
+  rest(){for(const d of this.cubies){d.style.transition='none';this.at(d,'X',0)}}
+  paint(cols){this.st.forEach((b,i)=>b.style.backgroundColor=cols[i])}
+  layer(m){const t=TURN[m[0]];return this.cubies.filter(d=>d.p[t[1]]===t[2])}
+  dim(m){const l=m?this.layer(m):this.cubies;for(const d of this.cubies)d.classList.toggle('dim',!l.includes(d))}
+  turn(m,after,ms,done){                             // play one move, then paint the resulting state
+    const k=++this.tok,t=TURN[m[0]],a=t[3]*(m[1]==='2'?2:m[1]==="'"?-1:1),l=this.layer(m);
+    this.rest();for(const d of l)this.at(d,t[0],0);void this.el.offsetWidth;
+    for(const d of l){d.style.transition=`transform ${ms}ms ${ease}`;this.at(d,t[0],a)}
+    setTimeout(()=>{if(k!==this.tok)return;this.rest();this.paint(after);done&&done()},ms+40);
+  }
+  stop(){this.tok++;this.rest()}
+}
+
+/* ---------- arrows ---------- */
+const STR='<path d="M8 50H68" stroke-width="15"/><path d="M58 24L90 50L58 76Z" stroke-width="5"/>',
+ CUR='<path d="M22 72A34 34 0 1 1 78 70" stroke-width="13"/><path d="M92 54L84 86L56 70Z" stroke-width="5"/>';
+const svg=(cur,rot,flip)=>`<svg viewBox="0 0 100 100"><g transform="rotate(${rot} 50 50)${flip?' translate(100 0) scale(-1 1)':''}" fill="none" stroke-linejoin="round" stroke-linecap="round"><g stroke="#fff" fill="#fff">${(cur?CUR:STR).replace(/stroke-width="(\d+)"/g,(_,w)=>`stroke-width="${+w+9}"`).replace('<path','<path fill="none"')}</g><g stroke="#101114" fill="#101114">${(cur?CUR:STR).replace('<path','<path fill="none"')}</g></g></svg>`;
+const inv=m=>m[1]==="'";
+const icon=m=>{const f=m[0],v=inv(m);if(f==='F'||f==='B')return svg(1,0,(f==='B')!==v);
+  return svg(0,{R:-90,L:90,U:180,D:0}[f]+(v?180:0))};
+/* a band of chevrons that spins round the cube, or round one layer, in the direction to turn */
+class Ring{
+  constructor(host){this.el=document.createElement('div');this.el.className='ring off';
+    this.el.innerHTML='<div class="spin">'+Array.from({length:12},(_,i)=>`<div class="seg" style="transform:rotateY(${i*30}deg) translateZ(2.42em)"><svg viewBox="0 0 100 100"><path d="M14 10H48L88 50L48 90H14L50 50Z" fill="#ffd500" stroke="#101114" stroke-width="9" stroke-linejoin="round"/></svg></div>`).join('')+'</div>';host.append(this.el)}
+  show(ax,off,a){this.el.className='ring'+(a<0?' rev':'');this.el.style.transform={X:'rotateZ(-90deg)',Y:'',Z:'rotateX(90deg)'}[ax]+` translateY(${off}em)`}
+  hide(){this.el.classList.add('off')}
+}
+
+/* ---------- find the 3x3 grid: strong edges on the lines, calm inside the cells ---------- */
+function edges(d,w,h){const I=new Float64Array((w+1)*(h+1));
+  for(let y=0;y<h;y++){let row=0;for(let x=0;x<w;x++){let e=0;if(x<w-1&&y<h-1){const p=(y*w+x)*4;for(let k=0;k<3;k++)e=Math.max(e,Math.abs(d[p+k]-d[p+4+k]),Math.abs(d[p+k]-d[p+w*4+k]))}
+    row+=Math.min(e,70);I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+row}}
+  return(x0,y0,x1,y1)=>{x0=Math.max(0,Math.round(x0));y0=Math.max(0,Math.round(y0));x1=Math.min(w,Math.max(x0+1,Math.round(x1)));y1=Math.min(h,Math.max(y0+1,Math.round(y1)));
+    if(x1<=x0||y1<=y0)return 0;const W=w+1;return(I[y1*W+x1]-I[y0*W+x1]-I[y1*W+x0]+I[y0*W+x0])/((x1-x0)*(y1-y0))}}
+function gridScore(E,x,y,s){let inn=0,lo=1e9,sum=0;
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++)inn+=E(x+(c+.27)*s,y+(r+.27)*s,x+(c+.73)*s,y+(r+.73)*s)/9;
+  for(let k=0;k<4;k++){const a=E(x+(k-.13)*s,y+.2*s,x+(k+.13)*s,y+2.8*s),b=E(x+.2*s,y+(k-.13)*s,x+2.8*s,y+(k+.13)*s);sum+=a+b;lo=Math.min(lo,a,b)}
+  return sum/8*.6+lo*.4-1.5*inn}
+function findGrid(src){const k=170/Math.max(src.width,src.height),w=Math.round(src.width*k),h=Math.round(src.height*k),c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(src,0,0,w,h);const E=edges(x.getImageData(0,0,w,h).data,w,h);
+  let b={v:0};const tryAt=(X,Y,s)=>{const v=gridScore(E,X,Y,s);if(v>b.v)b={v,x:X,y:Y,s}};
+  for(let s=Math.min(w,h)*.99/3;s>=9;s*=.95)for(let Y=0;Y+3*s<=h;Y+=Math.max(1,s*.07))for(let X=0;X+3*s<=w;X+=Math.max(1,s*.07))tryAt(X,Y,s);
+  if(b.v<GOOD)return null;const q=b;for(let a=-2;a<3;a++)for(let u=-2;u<3;u++)for(let t=-2;t<3;t++)tryAt(q.x+a*.5,q.y+u*.5,q.s*(1+t*.012));
+  return{cx:(b.x+1.5*b.s)/k,cy:(b.y+1.5*b.s)/k,side:3*b.s/k}}
+const GOOD=7;
+
+/* ---------- colour reading ---------- */
+function lab([r,g,b]){
+  [r,g,b]=[r,g,b].map(v=>(v/=255)>.04045?((v+.055)/1.055)**2.4:v/12.92);
+  const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;
+  const x=f((.4124*r+.3576*g+.1805*b)/.95047),y=f(.2126*r+.7152*g+.0722*b),z=f((.0193*r+.1192*g+.9505*b)/1.08883);
+  return[116*y-16,500*(x-y),200*(y-z)]}
+const dist=(a,b)=>Math.hypot((a[0]-b[0])*.45,a[1]-b[1],a[2]-b[2]);   // brightness counts less: light varies per side
+const RL=REF.map(lab);
+const near=rgb=>{const l=lab(rgb);let k=0;RL.forEach((r,i)=>{if(dist(l,r)<dist(l,RL[k]))k=i});return k};
+const median=a=>a.sort((x,y)=>x-y)[a.length>>1];
+function read9(ctx,n){                               // median colour of each grid cell; grid is inset 14%
+  const o=n*.14,s=n*.72/3,w=Math.round(s*.5),out=[];
+  for(let i=0;i<9;i++){const d=ctx.getImageData(Math.round(o+(i%3+.25)*s),Math.round(o+((i/3|0)+.25)*s),w,w).data,c=[[],[],[]];
+    for(let p=0;p<d.length;p+=16)for(let k=0;k<3;k++)c[k].push(d[p+k]);
+    out.push(c.map(median))}
+  return out}
+function hungarian(cost){                            // min-cost assignment, square
+  const n=cost.length,u=Array(n+1).fill(0),v=Array(n+1).fill(0),p=Array(n+1).fill(0),way=Array(n+1).fill(0);
+  for(let i=1;i<=n;i++){p[0]=i;let j0=0;const mn=Array(n+1).fill(Infinity),us=Array(n+1).fill(false);
+    do{us[j0]=true;const i0=p[j0];let de=Infinity,j1=0;
+      for(let j=1;j<=n;j++)if(!us[j]){const c=cost[i0-1][j-1]-u[i0]-v[j];if(c<mn[j]){mn[j]=c;way[j]=j0}if(mn[j]<de){de=mn[j];j1=j}}
+      for(let j=0;j<=n;j++)if(us[j]){u[p[j]]+=de;v[j]-=de}else mn[j]-=de;
+      j0=j1}while(p[j0]);
+    do{const j1=way[j0];p[j0]=p[j1];j0=j1}while(j0)}
+  const r=[];for(let j=1;j<=n;j++)r[p[j]-1]=j-1;return r}
+function perms(a){return a.length<2?[a]:a.flatMap((x,i)=>perms([...a.slice(0,i),...a.slice(i+1)]).map(p=>[x,...p]))}
+function classify(raw){                              // 54 rgb -> 54 colour ids, exactly nine of each, one per centre
+  const L=raw.map(lab);let C=[0,1,2,3,4,5].map(f=>L[f*9+4]),as,cost;
+  for(let it=0;it<6;it++){
+    cost=L.map((l,i)=>C.map((c,f)=>i%9===4?((i/9|0)===f?0:1e4):dist(l,c)));
+    as=hungarian(cost.map(r=>r.flatMap(x=>Array(9).fill(x)))).map(j=>j/9|0);
+    C=C.map((_,f)=>{const m=L.filter((_,i)=>as[i]===f);return[0,1,2].map(k=>median(m.map(x=>x[k])))})}
+  let best,bd=Infinity;for(const p of perms([0,1,2,3,4,5])){const d=C.reduce((s,c,f)=>s+dist(c,RL[p[f]]),0);if(d<bd){bd=d;best=p}}
+  return[as.map(f=>best[f]),(i,c)=>cost[i][best.indexOf(c)]]}
+
+/* ---------- is this a possible cube? ---------- */
+const CO=[[8,9,20],[6,18,38],[0,36,47],[2,45,11],[29,26,15],[27,44,24],[33,53,42],[35,17,51]];
+const ED=[[5,10],[7,19],[3,37],[1,46],[32,16],[28,25],[30,43],[34,52],[23,12],[21,41],[50,39],[48,14]];
+const key=t=>t.map(i=>i/9|0).join('');
+const CK={},EK={};CO.forEach((t,i)=>{for(let o=0;o<3;o++)CK[key([t[(3-o)%3],t[(4-o)%3],t[(5-o)%3]])]=[i,o]});
+ED.forEach((t,i)=>{EK[key(t)]=[i,0];EK[key([t[1],t[0]])]=[i,1]});
+const odd=p=>{let n=0;for(let i=0;i<p.length;i++)for(let j=0;j<i;j++)n^=p[j]>p[i];return n};
+function verify(col){
+  const n=Array(6).fill(0);let blank=0;col.forEach(c=>c<0?blank++:n[c]++);
+  if(blank)return{msg:`अभी ${blank} खाने खाली हैं।`,bad:[]};
+  const k=n.findIndex(x=>x>9);if(k>=0)return{msg:`${NAME[k]} ${n[k]} बार है, 9 होना चाहिए।`,bad:[]};
+  const at=[];for(let f=0;f<6;f++)at[col[f*9+4]]=f;
+  const bad=[],one=(T,K,m)=>{const P=[],seen={};let s=0;T.forEach((t,i)=>{const h=K[t.map(x=>at[col[x]]).join('')];
+    if(!h){bad.push(...t);return}if(h[0]in seen)bad.push(...t,...T[seen[h[0]]]);seen[h[0]]=i;P.push(h[0]);s+=h[1]});return[P,s%m]};
+  const[c,tw]=one(CO,CK,3),[e,fl]=one(ED,EK,2);
+  if(bad.length)return{msg:'गुलाबी घेरे वाले टुकड़े असली cube में हो नहीं सकते। उनके रंग cube से मिलाओ।',bad};
+  if(tw||fl||odd(c)!==odd(e))return{msg:'यह हालत घुमाकर बन नहीं सकती। रंग दोबारा मिलाओ। सब सही हों तो cube का कोई टुकड़ा उल्टा लगा है।',bad};
+  return{ok:true,bad,s:col.map(x=>FACE[at[x]]).join('')}}
+const spin=(col,f,t)=>{let a=col.slice(f*9,f*9+9);while(t--)a=[6,3,0,7,4,1,8,5,2].map(i=>a[i]);return a};
+const AX=[[0,1,0],[1,0,0],[0,0,1],[0,-1,0],[-1,0,0],[0,0,-1]];   // up, right, front, down, left, back (y up)
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],neg=a=>a.map(v=>-v);
+function byCentres(col){                             // where each side belongs, from the usual colour scheme (white opposite yellow, ...)
+  const cen=[0,1,2,3,4,5].map(f=>col[f*9+4]),F=AX[cen[2]],u=[0,3,1,4,5].find(g=>!dot(AX[cen[g]],F)),U=AX[cen[u]],R=cross(U,F);
+  return[U,R,F,neg(U),neg(R),neg(F)].map(v=>cen.indexOf(AX.findIndex(a=>a.every((x,k)=>x===v[k]||x+v[k]===0&&!x))))}
+/* A side scanned in the wrong order or tilted: find the layout and rotation that make a real cube. */
+function arrange(col,cost){
+  const none={col,map:[0,1,2,3,4,5],t:Array(6).fill(0),note:''};if(verify(col).ok)return none;
+  const maps=[none.map,[0,4,2,3,1,5],[3,1,2,0,4,5],[3,4,2,0,1,5],byCentres(col)].filter((m,i,a)=>new Set(m).size===6&&a.findIndex(q=>q.join()===m.join())===i);
+  for(const map of maps){let b=null;const S=map.map(g=>[0,1,2,3].map(t=>spin(col,g,t)));
+    for(let n=0;n<4096;n++){const t=[0,1,2,3,4,5].map(f=>n>>2*f&3),k=t.filter(Boolean).length;if(b&&k>=b.k)continue;
+      const c=S.flatMap((s,f)=>s[t[f]]);if(verify(c).ok)b={k,col:c,map,t}}
+    if(b){b.note=map===none.map?'कोई side टेढ़ी scan हुई थी, मैंने सीधी कर दी। अब एक-एक side मिला लो।':'Cube दूसरी दिशा में घूम गया था, मैंने sides सही जगह रख दीं। अब एक-एक side मिला लो।';return b}}
+  if(cost)for(const map of maps){let b=null,bd=25;const base=map.flatMap(g=>col.slice(g*9,g*9+9)),at=i=>map[i/9|0]*9+i%9;   // two similar colours mixed up
+    for(let i=0;i<54;i++)for(let j=0;j<i;j++){if(i%9===4||j%9===4||base[i]===base[j])continue;
+      const p=at(i),q=at(j),d=cost(p,base[j])+cost(q,base[i])-cost(p,base[i])-cost(q,base[j]);if(d>=bd)continue;
+      const c=base.slice();[c[i],c[j]]=[c[j],c[i]];if(verify(c).ok){b=c;bd=d}}
+    if(b)return{col:b,map,t:none.t,note:'दो मिलते-जुलते रंग मैंने ठीक किए। अब एक-एक side मिला लो।'}}
+  return{...none,fail:true}}
+const settle=a=>{S.col=a.col;const s=S.src,q=S.rot;S.src=a.map.map(g=>s[g]);S.rot=a.map.map((g,f)=>(q[g]+a.t[f])%4);S.note=a.note};
+
+/* ---------- solver ---------- */
+let worker,wId=0;const jobs={};
+try{worker=new Worker(URL.createObjectURL(new Blob(['var window=self;'+$('lib').textContent+`;
+  onmessage=e=>{if(!self.rdy){Cube.initSolver();self.rdy=1}if(e.data.s)postMessage({id:e.data.id,r:Cube.fromString(e.data.s).solve()})}`])));
+  worker.onmessage=e=>{jobs[e.data.id]?.(e.data.r);delete jobs[e.data.id]};
+  worker.onerror=()=>{worker=null;for(const k in jobs)jobs[k](null)};worker.postMessage({})}catch{worker=null}
+let ready=false;
+const here=s=>{if(!ready){Cube.initSolver();ready=true}return Cube.fromString(s).solve()};
+async function solution(s){
+  if(Cube.fromString(s).isSolved())return[];
+  let r=worker?await new Promise(k=>{jobs[++wId]=k;worker.postMessage({id:wId,s})}):null;
+  if(r==null){await new Promise(k=>setTimeout(k,60));r=here(s)}
+  const m=r.trim().split(/\s+/).filter(Boolean),c=Cube.fromString(s);c.move(m.join(' '));
+  if(!c.isSolved())throw Error('unsolved');return m}
+
+/* ---------- state ---------- */
+const blank0=()=>({scr:'home',i:0,raw:Array(6).fill(null),pic:Array(6).fill(''),src:[4,1,0,5,3,2],rot:Array(6).fill(0),ok:Array(6).fill(false),f:2,redo:false,col:null,str:'',sol:null,pos:0,note:''});
+let S=blank0();
+const KEY='cube-scan-1',save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+window.claude?.hot?.snapshot?.(()=>S);
+let hero,help,big,ringH,ringB,hT;
+function go(scr){
+  if(scr!=='scan')camOff();if(scr!=='scan')clearTimeout(hT);if(big&&scr!=='guide'){big.stop();leave()}
+  S.scr=scr;for(const id of['home','scan','check','guide'])$(id).hidden=id!==scr;
+  scrollTo(0,0);if(scr!=='home')save();
+  ({home:home,scan:scan,check:check,guide:guide})[scr]()}
+const colsOf=str=>[...str].map(c=>HEX[FACE.indexOf(c)]);
+
+/* home */
+let heroT;const HM="R U F' L2 D B' R2 U' F L' D2 B".split(' ');
+function home(){
+  let c=new Cube;c.move("R U2 F' L D B' R2 F");hero.paint(colsOf(c.asString()));
+  let old;try{old=JSON.parse(localStorage.getItem(KEY))}catch{}
+  $('resume').hidden=!(old&&old.scr!=='home'&&(old.raw?.some(Boolean)||old.col));$('resume').onclick=()=>{S={...blank0(),...old};go(old.scr)};
+  clearInterval(heroT);let n=0;
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)heroT=setInterval(()=>{if(S.scr!=='home')return clearInterval(heroT);if(document.hidden)return;const m=HM[n++%12];c.move(m);hero.turn(m,colsOf(c.asString()),700)},1500)}
+const fresh=o=>{sel=-1;swapping=false;S={...blank0(),...o}};
+$('start').onclick=()=>{fresh();go('scan');camera()};
+$('demo').onclick=()=>{const c=new Cube;for(let i=0;i<25;i++)c.move('URFDLB'[Math.random()*6|0]+['',"'",'2'][Math.random()*3|0]);
+  fresh({col:[...c.asString()].map(x=>FACE.indexOf(x)),note:'यह demo cube है। नीचे हल निकालो दबाओ।',ok:Array(6).fill(true)});go('check')};
+$('manual').onclick=()=>{fresh({col:Array.from({length:54},(_,i)=>i%9===4?i/9|0:-1),note:'सफ़ेद बीच वाली side ऊपर और हरी सामने रखो, फिर रंग भरो।'});go('check')};
+document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>go('home'));
+
+/* scan */
+const HOW=['Cube की कोई भी side camera के सामने लाओ और चौखट में बैठाओ।',
+ 'Cube को बाईं तरफ़ घुमाओ, ताकि दाईं side सामने आए। ऊपर वाली side ऊपर ही रहे।',
+ 'फिर से बाईं तरफ़ घुमाओ। अगली side सामने।','एक बार और बाईं तरफ़ घुमाओ।',
+ 'बाईं तरफ़ घुमाकर पहली side पर लौटो। फिर ऊपर वाली side को camera की तरफ़ झुकाओ।',
+ 'Cube सीधा करो। अब नीचे वाली side को camera की तरफ़ झुकाओ।'];
+const POSE=[[[0,0]],[[0,0],[0,-90]],[[0,-90],[0,-180]],[[0,-180],[0,-270]],[[0,-270],[0,-360],[-90,-360]],[[-90,-360],[0,-360],[90,-360]]];
+function showTurn(P){                                // loop: spinning arrows, then the whole cube turns that way
+  clearTimeout(hT);help.el.style.transition='none';help.look(...P[0]);let k=0;
+  const step=()=>{k++;if(k>=P.length){ringH.hide();if(P.length>1)hT=setTimeout(()=>showTurn(P),1700);return}
+    const dx=P[k][0]-P[k-1][0],dy=P[k][1]-P[k-1][1];ringH.show(dx?'X':'Y',0,dx||dy);
+    hT=setTimeout(()=>{help.el.style.transition='transform 1.1s '+ease;help.look(...P[k]);hT=setTimeout(step,1250)},1000)};
+  step()}
+let stream=null,img=null,ox=0,oy=0,camBad=false;
+const work=document.createElement('canvas');work.width=work.height=240;const wx=work.getContext('2d',{willReadFrequently:true});
+function scan(){
+  const nm=S.redo&&S.col?NAME[S.col[S.src.indexOf(S.i)*9+4]]:'';$('sTitle').textContent=S.redo?'Side फिर से':`Side ${S.i+1} / 6`;
+  $('sHow').textContent=nm?`जिस side के बीच में ${nm} है, वही फिर से दिखाओ।`:HOW[S.i];
+  const c=Array(54).fill('#3b4252');ORDER.forEach((f,i)=>{const r=S.raw[i];for(let k=0;k<9;k++)c[f*9+k]=i===S.i?'#ffd500':r?`rgb(${r[k]})`:c[f*9+k]});
+  help.paint(c);help.wrap.style.transform='rotateX(-24deg) rotateY(-26deg)';showTurn(S.redo?POSE[S.i].slice(-1):POSE[S.i]);
+  $('thumbs').innerHTML=S.raw.map((r,i)=>`<button class="${i===S.i?'on':''}" data-i="${i}" aria-label="Side ${i+1} ${r?'दोबारा scan करो':''}">${Array.from({length:9},(_,k)=>`<i${r?` style="background:rgb(${r[k].map(Number)})"`:''}></i>`).join('')}</button>`).join('');
+  source()}
+$('thumbs').onclick=e=>{const b=e.target.closest('button');if(b){S.redo=false;S.i=+b.dataset.i;dropPic();note('');still=0;scan()}};
+const note=t=>{$('sNote').textContent=t;$('sNote').hidden=!t};
+function source(){
+  const live=!!stream;$('vid').hidden=!live||!!img;$('shot').hidden=!img;$('zoomL').hidden=!img;
+  $('grid').hidden=!(live||img);$('wait').hidden=live||!!img;$('lock').hidden=!live||!!img;
+  $('picB').hidden=camBad;$('camOn').hidden=!camBad||inApp;
+  $('snap').textContent=live||img?'यह side ले लो':camBad?`Side ${S.i+1} की photo लो`:'Camera चालू करो'}
+const inApp=/; wv\)/i.test(navigator.userAgent);
+async function camera(){
+  if(stream)return;
+  if(!navigator.mediaDevices?.getUserMedia){camBad=true;$('wMsg').textContent='यहाँ live camera नहीं चलता। हर side की photo लो, काम वही होगा।';return source()}
+  $('wMsg').textContent='Camera चालू हो रहा है…';
+  try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+    if(S.scr!=='scan'){s.getTracks().forEach(t=>t.stop());return}
+    stream=s;$('vid').srcObject=s;$('vid').play().catch(()=>{});camBad=false;still=0;live();note('Cube को चौखट में रोको, side अपने आप ले ली जाएगी।')}
+  catch(e){camBad=true;
+    $('wMsg').textContent=inApp?'इस app के अंदर live camera नहीं खुला। यह page Chrome में खोलो, या हर side की photo लो।':
+      (({NotAllowedError:'Camera की permission नहीं मिली। Browser में इस site को camera की permission दो और फिर कोशिश करो, या photo लो।',
+      NotReadableError:'Camera कोई दूसरी app इस्तेमाल कर रही है। उसे बंद करके फिर कोशिश करो।',NotFoundError:'इस device पर camera नहीं मिला। Photo लो।'})[e.name]||'Live camera नहीं खुला। फिर कोशिश करो, या photo लो।')+` (${e.name})`}
+  source()}
+function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('vid').srcObject=null;img=null}
+$('camOn').onclick=camera;
+$('picB').onclick=$('retake').onclick=()=>$('pic').click();
+$('pic').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const m=new Image,u=URL.createObjectURL(f);m.onload=()=>{
+    const k=Math.min(1,1400/Math.max(m.width,m.height)),c=document.createElement('canvas');c.width=m.width*k;c.height=m.height*k;c.getContext('2d').drawImage(m,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    img=c;ox=oy=0;$('zoom').value=1;const g=findGrid(c);
+    if(g){const z=432/g.side/(600/Math.min(c.width,c.height));$('zoom').value=z;const q=600/Math.min(c.width,c.height)*$('zoom').value;ox=(c.width/2-g.cx)*q;oy=(c.height/2-g.cy)*q}
+    note(g?'Cube मिल गया। 9 खाने चौखट में ठीक बैठे हों तो आगे बढ़ो।':'Photo को खिसकाकर और दो उँगलियों से zoom करके 9 खाने चौखट में बैठाओ।');drawPic();source()};
+  m.onerror=()=>note('यह photo नहीं खुली। दूसरी लेकर देखो।');m.src=u};
+const dropPic=()=>{img=null};
+function drawPic(){const x=$('shot').getContext('2d',{willReadFrequently:true}),k=600/Math.min(img.width,img.height)*$('zoom').value,w=img.width*k,h=img.height*k;
+  x.fillStyle='#101114';x.fillRect(0,0,600,600);x.drawImage(img,300-w/2+ox,300-h/2+oy,w,h);dots(read9(x,600))}
+$('zoom').oninput=()=>img&&drawPic();
+{const P=new Map,st=$('stage');let d0;
+ st.addEventListener('pointerdown',e=>{if(!img)return;P.set(e.pointerId,[e.clientX,e.clientY]);st.setPointerCapture(e.pointerId);d0=0});
+ st.addEventListener('pointermove',e=>{if(!img||!P.has(e.pointerId))return;const q=P.get(e.pointerId),s=600/st.clientWidth/P.size;
+   ox+=(e.clientX-q[0])*s;oy+=(e.clientY-q[1])*s;P.set(e.pointerId,[e.clientX,e.clientY]);
+   if(P.size===2){const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d0)$('zoom').value*=d/d0;d0=d}
+   drawPic()});
+ for(const n of['pointerup','pointercancel'])st.addEventListener(n,e=>{P.delete(e.pointerId);d0=0})}
+$('grid').innerHTML='<span><i></i></span>'.repeat(9);
+const dots=r=>[...$('grid').querySelectorAll('i')].forEach((d,i)=>d.style.background=HEX[near(r[i])]);
+function frame(){const v=$('vid'),w=v.videoWidth,h=v.videoHeight,m=Math.min(w,h);if(!m)return null;
+  wx.drawImage(v,(w-m)/2,(h-m)/2,m,m,0,0,240,240);return read9(wx,240)}
+let liveT;function live(){clearInterval(liveT);liveT=setInterval(()=>{if(!stream)return clearInterval(liveT);if(img)return;const r=frame();if(!r)return;dots(r);
+  // take the side by itself once a grid is in place, steady for a second, and its centre is a new colour
+  const L=r.map(lab),v=gridScore(edges(wx.getImageData(0,0,240,240).data,240,240),240*.14,240*.14,240*.24);
+  const isNew=S.raw.every((q,i)=>!q||i===S.i||dist(lab(q[4]),L[4])>14),calm=last&&L.every((l,i)=>dist(l,last[i])<9);last=L;
+  still=v>GOOD&&isNew&&calm&&Date.now()>rest?still+1:0;$('grid').classList.toggle('hold',still>0);$('lock').firstChild.style.width=still/6*100+'%';
+  if(still>=6)take()},160)}
+let still=0,last=null,rest=0;
+$('snap').onclick=()=>stream||img?take():camBad?$('pic').click():camera();
+const blink=i=>{const e=$(i);e.classList.remove('on');void e.getBoundingClientRect();e.classList.add('on')};
+function take(){
+  still=0;rest=Date.now()+1300;$('grid').classList.remove('hold');$('lock').firstChild.style.width=0;
+  const r=img?read9($('shot').getContext('2d'),600):frame();if(!r)return;
+  const c=lab(r[4]),same=S.raw.findIndex((q,i)=>q&&i!==S.i&&dist(lab(q[4]),c)<7);
+  wx.drawImage(img?$('shot'):$('vid'),...(img?[60,60,480,480]:(m=>[($('vid').videoWidth-m)/2+m*.1,($('vid').videoHeight-m)/2+m*.1,m*.8,m*.8])(Math.min($('vid').videoWidth,$('vid').videoHeight))),0,0,150,150);
+  {const t=document.createElement('canvas');t.width=t.height=150;t.getContext('2d').drawImage(work,0,0,150,150,0,0,150,150);S.pic[S.i]=t.toDataURL('image/jpeg',.75)}
+  S.raw[S.i]=r;S.ok[S.i]=false;dropPic();navigator.vibrate?.(40);blink('flash');blink('tick');
+  note(same>=0?`बीच का रंग side ${same+1} जैसा लगा। वही side दोबारा तो नहीं ली? नीचे tap करके बदल सकते हो।`:'');
+  const nx=S.raw.findIndex(x=>!x);
+  if(nx>=0){S.i=nx;S.redo=false;save();scan();return}
+  const raw=Array(54);ORDER.forEach((f,i)=>S.raw[i].forEach((v,k)=>raw[f*9+k]=v));
+  const[c0,cost]=classify(raw),b=blank0();S.src=b.src;S.rot=b.rot;settle(arrange(c0,cost));S.redo=false;
+  S.f=ORDER.find(f=>!S.ok[S.src[f]])??2;go('check')}
+
+/* check */
+let sel=-1,swapping=false;
+const WHERE=['ऊपर','दाईं','सामने','नीचे','बाईं','पीछे'],TICK='<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#12a34a" stroke="#fff" stroke-width="8"/><path d="M28 52l15 15 30-33" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function check(){
+  const hand=S.col.includes(-1);if(hand){if(sel<0)sel=S.col.indexOf(-1);S.f=sel/9|0}
+  const v=verify(S.col),f=S.f,SP=['1/2','2/3','2/2','3/2','2/1','2/4'],si=S.src[f],all=S.ok.every(Boolean),bg=i=>`style="background:${HEX[S.col[i]]||'#4a5163'}"`;
+  $('net').innerHTML=[0,1,2,3,4,5].map(g=>`<button data-f="${g}" style="grid-area:${SP[g]}" class="${g===f?'on':swapping?'swap':v.bad.some(i=>(i/9|0)===g)?'bad':''}" aria-label="${WHERE[g]} वाली side">${Array.from({length:9},(_,k)=>`<i ${bg(g*9+k)}></i>`).join('')}${S.ok[S.src[g]]?TICK:''}</button>`).join('');
+  $('oT').textContent=swapping?'अब ऊपर वह side चुनो जिससे जगह बदलनी है।':`${WHERE[f]} वाली side (बीच में ${NAME[S.col[f*9+4]]})`;
+  const pic=S.pic[si];$('phoF').hidden=!pic;if(pic)$('pho').src=pic;$('pho').style.transform=`rotate(${S.rot[f]*90}deg)`;
+  $('big9').innerHTML=Array.from({length:9},(_,k)=>{const i=f*9+k;return`<button data-i="${i}" ${bg(i)} ${k===4?'aria-disabled="true"':''} class="${k===4?'mid':i===sel?'sel':v.bad.includes(i)?'bad':''}">${NAME[S.col[i]]||'खाली'}</button>`}).join('');
+  $('pal').innerHTML=HEX.map((h,c)=>`<button data-c="${c}" style="background:${h}" aria-label="${NAME[c]}">${S.col.filter(x=>x===c).length}</button>`).join('');
+  $('pal').className=sel<0?'idle':'';
+  $('cMsg').textContent=v.ok?(S.note||(all?'सब sides मिल गईं। अब हल निकालो।':'रंग ठीक बैठ रहे हैं। Photo से मिलाकर हर side पक्की करो। ग़लत खाने पर tap करके रंग बदलो।')):(hand&&S.note?S.note+' ':'')+v.msg;
+  $('auto').hidden=v.ok||hand||v.msg.includes('बार है');$('fix').hidden=hand||swapping&&false;$('redo').hidden=!S.raw.every(Boolean);
+  $('okB').hidden=hand||all;$('solve').hidden=!(all||hand);$('solve').disabled=!v.ok;$('solve').textContent='हल निकालो';$('skip').hidden=!v.ok||all;$('rescan').hidden=!S.raw.every(Boolean)}
+$('net').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=+b.dataset.f,f=S.f;
+  if(swapping){swapping=false;if(g!==f){const a=S.col.slice(f*9,f*9+9),c=S.col.slice(g*9,g*9+9);S.col.splice(f*9,9,...c);S.col.splice(g*9,9,...a);
+    for(const k of['src','rot'])[S[k][f],S[k][g]]=[S[k][g],S[k][f]];S.note='';S.f=g}}
+  else{S.f=g;if(S.col.includes(-1)){const n=S.col.indexOf(-1,g*9);sel=n>=0&&n<g*9+9?n:g*9}else sel=-1}
+  save();check()};
+$('big9').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.i%9===4)return;sel=+b.dataset.i===sel?-1:+b.dataset.i;check()};
+$('pal').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(sel<0){$('cMsg').textContent='पहले बड़ी side में ग़लत खाने पर tap करो, फिर रंग चुनो।';return}
+  const was=S.col.includes(-1);S.col[sel]=+b.dataset.c;let n=S.col.indexOf(-1,sel);if(n<0)n=S.col.indexOf(-1);sel=n;S.note=n<0?'':S.note;if(was&&n<0)S.ok.fill(true);navigator.vibrate?.(12);save();check()};
+$('rot').onclick=()=>{S.col.splice(S.f*9,9,...spin(S.col,S.f,1));S.rot[S.f]=(S.rot[S.f]+1)%4;S.note='';sel=-1;save();check()};
+$('swp').onclick=()=>{swapping=!swapping;sel=-1;check()};
+$('redo').onclick=()=>{S.i=S.src[S.f];S.redo=true;sel=-1;swapping=false;note('');go('scan');camera()};
+$('auto').onclick=()=>{const a=arrange(S.col);if(a.fail){$('cMsg').textContent='अपने आप ठीक नहीं हुआ, मतलब कोई रंग ग़लत है। गुलाबी घेरे वाले खाने photo से मिलाओ।';return}settle(a);save();check()};
+$('okB').onclick=()=>{S.ok[S.src[S.f]]=true;sel=-1;swapping=false;S.f=ORDER.find(f=>!S.ok[S.src[f]])??S.f;S.note='';save();check()};
+$('skip').onclick=()=>{S.ok.fill(true);check();$('solve').click()};
+$('rescan').onclick=$('oops').onclick=()=>{fresh();go('scan');camera()};
+$('solve').onclick=async()=>{
+  const v=verify(S.col);if(!v.ok)return;sel=-1;$('solve').disabled=true;$('solve').textContent='हल ढूँढ रहा हूँ…';
+  try{const m=await solution(v.s);if(S.scr!=='check')return;S.str=v.s;S.sol=m;S.pos=0;go('guide')}
+  catch{$('cMsg').textContent='हल नहीं निकला। रंग एक बार फिर मिलाओ।';$('solve').disabled=false;$('solve').textContent='हल निकालो'}};
+
+/* guide */
+const SAY={R:['दाईं layer को ऊपर की तरफ़ घुमाओ','दाईं layer को नीचे की तरफ़ घुमाओ','दाईं layer को दो बार घुमाओ'],
+ L:['बाईं layer को नीचे की तरफ़ घुमाओ','बाईं layer को ऊपर की तरफ़ घुमाओ','बाईं layer को दो बार घुमाओ'],
+ U:['ऊपर की layer को बाईं तरफ़ घुमाओ','ऊपर की layer को दाईं तरफ़ घुमाओ','ऊपर की layer को दो बार घुमाओ'],
+ D:['नीचे की layer को दाईं तरफ़ घुमाओ','नीचे की layer को बाईं तरफ़ घुमाओ','नीचे की layer को दो बार घुमाओ'],
+ F:['सामने की layer को घड़ी की दिशा में घुमाओ','सामने की layer को घड़ी की उल्टी दिशा में घुमाओ','सामने की layer को दो बार घुमाओ'],
+ B:['पीछे की layer को घुमाओ: सामने से देखने पर घड़ी की उल्टी दिशा','पीछे की layer को घुमाओ: सामने से देखने पर घड़ी की दिशा','पीछे की layer को दो बार घुमाओ']};
+const stateAt=n=>{const c=Cube.fromString(S.str);if(n)c.move(S.sol.slice(0,n).join(' '));
+  const mid=[0,1,2,3,4,5].map(f=>HEX[S.col[f*9+4]]);return[...c.asString()].map(x=>mid[FACE.indexOf(x)])};
+let gT,nT,free=false,sec=6;try{sec=+localStorage.getItem('cube-speed')||6}catch{}
+const hush=()=>{try{speechSynthesis.cancel()}catch{}};
+function say(t){try{hush();const u=new SpeechSynthesisUtterance(t.replace(/layer/g,'लेयर').replace(/cube/gi,'क्यूब'));u.lang='hi-IN';u.voice=speechSynthesis.getVoices().find(v=>/^hi/i.test(v.lang))||null;speechSynthesis.speak(u)}catch{}}
+function party(){$('conf').innerHTML=Array.from({length:48},(_,i)=>`<i style="left:${Math.random()*100}%;background:${HEX[i%6]};--x:${(Math.random()-.5)*160}px;--r:${Math.random()*900}deg;animation-duration:${1.8+Math.random()*1.8}s;animation-delay:${Math.random()*.7}s"></i>`).join('');setTimeout(()=>$('conf').innerHTML='',5000);navigator.vibrate?.([60,60,120])}
+function leave(){clearTimeout(gT);clearTimeout(nT);hush();free=false}
+function loop(m,p){                                  // arrow, turn, hold, and again until the person moves on
+  if(S.scr!=='guide'||S.pos!==p)return;const d=m[1]==='2'?1300:850;
+  big.paint(stateAt(p));big.dim(m);ringB.show(TURN[m[0]][0],TURN[m[0]][2],TURN[m[0]][3]*(inv(m)?-1:1));
+  gT=setTimeout(()=>{big.turn(m,stateAt(p+1),d);gT=setTimeout(()=>loop(m,p),d+1500)},1100)}
+function guide(){
+  clearTimeout(gT);clearTimeout(nT);ringB.hide();big.stop();const n=S.sol.length,m=S.sol[S.pos],end=S.pos>=n;save();
+  $('bar').firstChild.style.width=(n?S.pos/n*100:100)+'%';
+  $('gT').textContent=end?(n?'Cube सुलझ गया!':'यह तो पहले से सुलझा है!'):`Step ${S.pos+1} / ${n}`;
+  $('hold').textContent=`पूरे समय ऐसे पकड़ो: जिस side के बीच में ${NAME[S.col[22]]} है वह सामने, और ${NAME[S.col[4]]} वाली ऊपर।`;
+  $('hold').hidden=S.pos>0||end;$('mv').hidden=$('gRow').hidden=$('oops').hidden=end;$('sp').hidden=end||!free;
+  $('hfB').textContent=free?'Hands-free रोको':'Hands-free चालू करो';$('hfB').className=free?'on':'';$('hfB').setAttribute('aria-pressed',free);
+  $('sp').querySelectorAll('button').forEach(b=>b.className=+b.dataset.s===sec?'on':'');
+  big.paint(stateAt(S.pos));big.dim(m);
+  $('next').textContent=end?'नया cube scan करो':S.pos===n-1?'कर दिया, हो गया':'कर दिया, अगला';
+  if(end){if(free)say('बहुत बढ़िया! Cube सुलझ गया।');free=false;if(n)party();return}
+  $('prev').disabled=!S.pos;const t=SAY[m[0]][inv(m)?1:m[1]==='2'?2:0]+'।';
+  $('mvN').innerHTML=icon(m)+(m[1]==='2'?'<em>×2</em>':'');$('mvT').textContent=t;$('mvT').className='';void $('mvT').offsetWidth;$('mvT').className='pop';
+  if(free){say(t);const i=document.createElement('i');$('next').append(i);const w=(sec+(m[1]==='2'?2:0))*1000;i.animate?.([{width:0},{width:'100%'}],{duration:w,fill:'forwards'});
+    nT=setTimeout(()=>{if(S.scr==='guide'&&free){S.pos++;guide()}},w)}
+  loop(m,S.pos)}
+$('hfB').onclick=()=>{free=!free;if(!free)hush();guide()};
+$('sp').onclick=e=>{const b=e.target.closest('button');if(b){sec=+b.dataset.s;try{localStorage.setItem('cube-speed',sec)}catch{}guide()}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&free){free=false;hush();if(S.scr==='guide')guide()}});
+$('next').onclick=()=>{if(S.pos>=S.sol.length){fresh();save();go('home');return}S.pos++;guide()};
+$('prev').onclick=()=>{if(S.pos)S.pos--;guide()};
+
+hero=new Cube3D($('heroV'),-28,-38,true);help=new Cube3D($('howV'),0,0);big=new Cube3D($('gV'),-26,-32,true);ringH=new Ring(help.wrap);ringB=new Ring(big.el);
+const boot=d=>{if(d&&d.scr&&d.scr!=='home'){S={...blank0(),...d};go(d.scr)}else go('home')};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+let lock;const wake=async()=>{try{if(!document.hidden)lock=await navigator.wakeLock?.request('screen')}catch{}};document.addEventListener('pointerdown',wake,{once:true});document.addEventListener('visibilitychange',()=>{if(lock)wake()});
+}
+</script>
+<script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+</body>
+</html>
